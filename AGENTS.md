@@ -36,6 +36,8 @@ It is a separate project from the Enev Group Management System, but reads the sa
 - Seats are remembered per bus for the whole trip; a check (stop) records present/absent per passenger.
 - A passenger is shown on a bus only while their booking is active and its `bus_id` is that bus; a stale seat from an earlier bus is ignored.
 - Ids of checks are UUIDs so the phone can create them offline.
+- Buses and who rides in which bus come from the Management System only. This app picks a seat plan (`bus_layouts`) per bus, often at the last minute, and the plan can be changed.
+- Guide links: one per bus, the secret token is never stored (only its SHA-256), the guide sees only that bus (names, seats, booking phone) and may mark present/absent (`marked_by = 'guide'`). A link dies when the trip is finished, 5 days after departure at the latest, or when revoked. Every guide request checks all three.
 - Timestamps are `timestamptz`.
 - A trip is finished only by hand ("Приключи"); after 4 days from departure the app suggests it. Finished trips stay readable and can be reopened.
 

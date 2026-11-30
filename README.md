@@ -9,10 +9,16 @@ The app connects as the role `bus_check_app`, which can read names, trips, buses
 
 | Table | What |
 | --- | --- |
+| `bus_layouts` | Seat plans of the coaches the agency hires (rows, aisle, door, real seat numbers) |
+| `bus_layout_choices` | Which plan each bus of a trip uses; picked late and can be changed |
 | `seat_assignments` | Which passenger sits on which seat of a bus, for the whole trip |
 | `checks` | One headcount (departure, a stop, the hotel); UUID ids so a phone can create them offline |
 | `check_marks` | Present / absent per passenger per headcount |
 | `finished_trips` | Trips closed by hand; deleting the row reopens the trip |
+| `guide_links` | One link per bus for its guide; only a SHA-256 of the token is stored |
+
+## Guide links
+The office creates a link for each bus and sends it to that bus's guide. The guide opens it without a password and sees only that bus: passengers, seats and booking phones. The guide can also mark people present or absent, and the office sees those marks live, labelled as the guide's. A link stops working when the trip is finished, 5 days after departure at the latest, or at once when the office revokes it.
 
 When the Management System deletes a passenger, bus or trip, the matching rows here go with it. That deletion is never blocked.
 

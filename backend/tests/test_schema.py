@@ -142,7 +142,110 @@ def test_deleting_in_management_removes_our_rows_and_never_blocks(db):
 
     db.execute(f"DELETE FROM {SRC}.trips WHERE id = 1")
     for table in schema.APP_TABLES:
+        if table == "bus_layouts":
+            continue  # seat plans belong to no trip
         assert db.execute(f"SELECT COUNT(*) FROM {APP}.{table}").fetchone()[0] == 0
+
+
+def add_layout(db, name="Test coach 55"):
+    return db.execute(
+        f"INSERT INTO {APP}.bus_layouts (name, seat_count, plan) "
+        "VALUES (%s, 55, '{\"rows\": []}') RETURNING id",
+        (name,),
+    ).fetchone()[0]
+
+
+def test_each_bus_gets_a_plan_that_can_be_changed(db):
+    with as_app(db):
+        first = add_layout(db, "Coach A")
+        second = add_layout(db, "Coach B")
+        choose = (
+            f"INSERT INTO {APP}.bus_layout_choices (bus_id, layout_id) VALUES (%s, %s) "
+            "ON CONFLICT (bus_id) DO UPDATE SET layout_id = EXCLUDED.layout_id"
+        )
+        db.execute(choose, (1, first))
+        db.execute(choose, (2, first))
+        db.execute(choose, (1, second))
+        chosen = db.execute(
+            f"SELECT bus_id, layout_id FROM {APP}.bus_layout_choices ORDER BY bus_id"
+        ).fetchall()
+    assert chosen == [(1, second), (2, first)]
+
+
+def test_a_plan_in_use_cannot_be_deleted_until_its_bus_is_gone(db):
+    with as_app(db):
+        layout = add_layout(db)
+        db.execute(
+            f"INSERT INTO {APP}.bus_layout_choices (bus_id, layout_id) VALUES (1, %s)",
+            (layout,),
+        )
+
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+        with as_app(db):
+            db.execute(f"DELETE FROM {APP}.bus_layouts WHERE id = %s", (layout,))
+
+    db.execute(f"DELETE FROM {SRC}.trip_buses WHERE id = 1")
+    with as_app(db):
+        db.execute(f"DELETE FROM {APP}.bus_layouts WHERE id = %s", (layout,))
+
+
+def test_plans_need_a_name_and_an_object(db):
+    for name, plan in (("", "{}"), ("Coach", "[]")):
+        with pytest.raises(psycopg.errors.CheckViolation):
+            with as_app(db):
+                db.execute(
+                    f"INSERT INTO {APP}.bus_layouts (name, seat_count, plan) "
+                    "VALUES (%s, 55, %s)",
+                    (name, plan),
+                )
+
+
+def test_guide_links_store_only_a_32_byte_hash_and_must_expire_later(db):
+    link = (
+        f"INSERT INTO {APP}.guide_links (bus_id, token_hash, expires_at) "
+        "VALUES (1, %s, now() + %s::interval)"
+    )
+    with as_app(db):
+        db.execute(link, (bytes(32), "5 days"))
+
+    for token_hash, valid_for in (
+        (bytes(16), "5 days"),        # not a SHA-256
+        (bytes(32), "5 days"),        # same hash twice
+        (b"\x01" * 32, "-1 hour"),    # already expired
+    ):
+        with pytest.raises((psycopg.errors.CheckViolation, psycopg.errors.UniqueViolation)):
+            with as_app(db):
+                db.execute(link, (token_hash, valid_for))
+
+
+def test_marks_say_whether_the_office_or_the_guide_made_them(db):
+    check_id = uuid.uuid4()
+    with as_app(db):
+        db.execute(
+            f"INSERT INTO {APP}.checks (id, bus_id, label, made_by) "
+            "VALUES (%s, 1, 'Stop', 'guide')",
+            (check_id,),
+        )
+        db.execute(
+            f"INSERT INTO {APP}.check_marks (check_id, passenger_id, status) "
+            "VALUES (%s, 1, 'present')",
+            (check_id,),
+        )
+        db.execute(
+            f"INSERT INTO {APP}.check_marks (check_id, passenger_id, status, marked_by) "
+            "VALUES (%s, 2, 'absent', 'guide')",
+            (check_id,),
+        )
+        by = db.execute(
+            f"SELECT marked_by FROM {APP}.check_marks ORDER BY passenger_id"
+        ).fetchall()
+    assert by == [("office",), ("guide",)]
+
+    with pytest.raises(psycopg.errors.CheckViolation):
+        with as_app(db):
+            db.execute(
+                f"UPDATE {APP}.check_marks SET marked_by = 'someone' WHERE passenger_id = 1"
+            )
 
 
 def test_other_roles_see_nothing_of_our_tables(db):
