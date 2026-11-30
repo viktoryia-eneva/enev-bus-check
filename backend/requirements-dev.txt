@@ -2,3 +2,4 @@
 
 # Only for running the tests
 pytest==9.2.0
+httpx2==2.16.2

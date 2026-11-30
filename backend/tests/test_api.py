@@ -1,0 +1,284 @@
+import uuid
+from datetime import datetime, timedelta, timezone
+
+from conftest import APP, SRC
+
+
+def make_plan(seats: int) -> dict:
+    """Rows of two + aisle + two, the last row padded."""
+    numbers = list(range(1, seats + 1))
+    rows = []
+    while numbers:
+        four = numbers[:4] + ["empty"] * (4 - len(numbers[:4]))
+        numbers = numbers[4:]
+        rows.append([four[0], four[1], "aisle", four[2], four[3]])
+    return {"rows": rows}
+
+
+def add_layout(client, office, name="Test coach 55", seats=55):
+    response = client.post(
+        "/layouts", headers=office,
+        json={"name": name, "seat_count": seats, "plan": make_plan(seats)},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+def ready_bus(client, office, bus_id=1):
+    layout = add_layout(client, office, name=f"Coach for bus {bus_id}")
+    assert client.put(f"/buses/{bus_id}/layout", headers=office,
+                      json={"layout_id": layout}).status_code == 200
+    return layout
+
+
+def guide_link(client, office, bus_id=1):
+    response = client.post(f"/buses/{bus_id}/guide-link", headers=office)
+    assert response.status_code == 201, response.text
+    url = response.json()["url"]
+    assert url.startswith("https://bus.example.test/g#")
+    return {"X-Guide-Token": url.split("#", 1)[1]}
+
+
+# --- login -----------------------------------------------------------------
+
+def test_everything_but_login_and_health_needs_the_office_login(client):
+    assert client.get("/health").status_code == 200
+    for path in ("/trips", "/trips/1", "/layouts", "/buses/1", "/auth/check"):
+        assert client.get(path).status_code == 401
+    assert client.get("/trips", headers={"Authorization": "Bearer nonsense"}).status_code == 401
+
+
+def test_wrong_passwords_lock_the_address_out(client):
+    for _ in range(5):
+        assert client.post("/auth/login", json={"password": "wrong"}).status_code == 401
+    response = client.post("/auth/login", json={"password": "wrong"})
+    assert response.status_code == 429
+    assert int(response.headers["Retry-After"]) > 0
+
+
+def test_answers_are_never_cached_or_indexed(client):
+    response = client.get("/health")
+    assert response.headers["Cache-Control"] == "no-store"
+    assert "noindex" in response.headers["X-Robots-Tag"]
+    assert response.headers["Referrer-Policy"] == "no-referrer"
+
+
+# --- trips -----------------------------------------------------------------
+
+def test_trips_are_listed_and_old_ones_suggest_finishing(client, office, db):
+    db.execute(
+        f"INSERT INTO {SRC}.trips (id, destination, departure_date) "
+        "VALUES (2, 'Old City', '2026-01-10')"
+    )
+    trips = client.get("/trips", headers=office).json()
+    assert [t["id"] for t in trips] == [2, 1]  # by departure date
+    by_id = {t["id"]: t for t in trips}
+    assert by_id[2]["suggest_finish"] is True
+    assert by_id[1]["suggest_finish"] is False
+    assert by_id[1]["bus_count"] == 2
+
+
+def test_finishing_moves_a_trip_to_finished_and_back(client, office):
+    assert client.post("/trips/1/finish", headers=office).status_code == 200
+    assert client.get("/trips", headers=office).json() == []
+    finished = client.get("/trips?finished=true", headers=office).json()
+    assert [t["id"] for t in finished] == [1]
+
+    assert client.delete("/trips/1/finish", headers=office).status_code == 200
+    assert [t["id"] for t in client.get("/trips", headers=office).json()] == [1]
+
+
+def test_trip_shows_its_buses_with_plan_and_counts(client, office):
+    ready_bus(client, office, 1)
+    client.put("/buses/1/seats/1", headers=office, json={"seat_number": 3})
+    trip = client.get("/trips/1", headers=office).json()
+    first, second = trip["buses"]
+    assert first["layout_name"] == "Coach for bus 1"
+    assert (first["passenger_count"], first["seated_count"]) == (2, 1)
+    assert second["layout_id"] is None
+    assert first["guide_link_expires_at"] is None
+
+
+# --- plans -----------------------------------------------------------------
+
+def test_bad_plans_are_refused_with_reasons(client, office):
+    bad = make_plan(55)
+    bad["rows"][0][0] = 2  # seat 2 twice
+    response = client.post("/layouts", headers=office,
+                           json={"name": "Bad", "seat_count": 55, "plan": bad})
+    assert response.status_code == 400
+    assert any("twice" in reason for reason in response.json()["detail"])
+
+    response = client.post("/layouts", headers=office,
+                           json={"name": "Short", "seat_count": 55, "plan": make_plan(54)})
+    assert response.status_code == 400
+
+
+def test_plan_names_are_unique_and_plans_in_use_stay(client, office):
+    layout = ready_bus(client, office, 1)
+    again = client.post("/layouts", headers=office,
+                        json={"name": "Coach for bus 1", "seat_count": 54, "plan": make_plan(54)})
+    assert again.status_code == 409
+    assert client.delete(f"/layouts/{layout}", headers=office).status_code == 409
+
+
+def test_changing_to_a_smaller_plan_unseats_only_the_missing_numbers(client, office):
+    ready_bus(client, office, 1)
+    client.put("/buses/1/seats/1", headers=office, json={"seat_number": 55})
+    client.put("/buses/1/seats/2", headers=office, json={"seat_number": 10})
+
+    smaller = add_layout(client, office, name="Coach 54", seats=54)
+    response = client.put("/buses/1/layout", headers=office, json={"layout_id": smaller})
+    assert response.json() == {
+        "layout_id": smaller,
+        "unseated": ["Test Person One"],
+        "seat_count_differs": True,  # bus 1 has 55 seats in the Management data
+    }
+
+    seats = {p["id"]: p["seat"] for p in client.get("/buses/1", headers=office).json()["passengers"]}
+    assert seats == {1: None, 2: 10}
+
+
+# --- the bus screen --------------------------------------------------------
+
+def test_bus_screen_shows_active_passengers_with_phone_and_no_egn(client, office):
+    view = client.get("/buses/1", headers=office).json()
+    assert [p["full_name"] for p in view["passengers"]] == ["Test Person One", "Test Person Two"]
+    assert view["passengers"][0]["phone"] == "0888000001"
+    assert set(view["passengers"][0]) == {"id", "full_name", "phone", "seat"}
+    assert "egn" not in str(view).lower()
+
+
+def test_seating_rules(client, office):
+    assert client.put("/buses/1/seats/1", headers=office,
+                      json={"seat_number": 1}).status_code == 409  # no plan yet
+    ready_bus(client, office, 1)
+
+    assert client.put("/buses/1/seats/1", headers=office, json={"seat_number": 1}).status_code == 200
+    assert client.put("/buses/1/seats/2", headers=office, json={"seat_number": 1}).status_code == 409
+    assert client.put("/buses/1/seats/2", headers=office, json={"seat_number": 56}).status_code == 400
+    assert client.put("/buses/1/seats/3", headers=office, json={"seat_number": 2}).status_code == 404  # cancelled
+    # Moving to another seat, then standing up
+    assert client.put("/buses/1/seats/1", headers=office, json={"seat_number": 9}).status_code == 200
+    assert client.put("/buses/1/seats/2", headers=office, json={"seat_number": 1}).status_code == 200
+    assert client.put("/buses/1/seats/1", headers=office, json={"seat_number": None}).json() == {"seat": None}
+
+
+def test_a_seat_held_by_someone_who_left_the_bus_is_freed(client, office, db):
+    ready_bus(client, office, 1)
+    client.put("/buses/1/seats/1", headers=office, json={"seat_number": 5})
+    # The Management System moves the booking to bus 2
+    db.execute(f"UPDATE {SRC}.bookings SET bus_id = 2 WHERE id = 1")
+    db.execute(f"INSERT INTO {SRC}.bookings (id, name, phone, total_price_cents, trip_id, bus_id) "
+               "VALUES (3, 'New', '0888000003', 1, 1, 1)")
+    db.execute(f"INSERT INTO {SRC}.passengers (id, booking_id, full_name) VALUES (4, 3, 'Test Person Four')")
+    assert client.put("/buses/1/seats/4", headers=office, json={"seat_number": 5}).status_code == 200
+
+
+def test_checks_and_marks_work_offline_and_keep_the_newest_mark(client, office):
+    check_id = str(uuid.uuid4())
+    body = {"id": check_id, "label": "Stop Nis"}
+    assert client.post("/buses/1/checks", headers=office, json=body).status_code == 201
+    assert client.post("/buses/1/checks", headers=office, json=body).status_code == 201  # sent twice
+    assert client.post("/buses/2/checks", headers=office, json=body).status_code == 409
+
+    now = datetime.now(timezone.utc)
+    newer = {"status": "present", "marked_at": now.isoformat()}
+    older = {"status": "absent", "marked_at": (now - timedelta(minutes=5)).isoformat()}
+    assert client.put(f"/checks/{check_id}/marks/1", headers=office, json=newer).status_code == 200
+    late = client.put(f"/checks/{check_id}/marks/1", headers=office, json=older).json()
+    assert late["status"] == "present"  # the older offline mark lost
+
+    assert client.put(f"/checks/{check_id}/marks/3", headers=office,
+                      json={"status": "present"}).status_code == 404  # cancelled booking
+
+    check = client.get("/buses/1", headers=office).json()["checks"][0]
+    assert check["label"] == "Stop Nis"
+    assert check["marks"]["1"]["status"] == "present"
+    assert check["marks"]["1"]["marked_by"] == "office"
+
+    assert client.delete(f"/checks/{check_id}", headers=office).status_code == 200
+    assert client.get("/buses/1", headers=office).json()["checks"] == []
+
+
+# --- guide links -----------------------------------------------------------
+
+def test_guide_sees_only_the_bus_of_the_link(client, office):
+    ready_bus(client, office, 1)
+    guide = guide_link(client, office, 1)
+
+    view = client.get("/guide/bus", headers=guide).json()
+    assert view["bus"]["id"] == 1
+    assert [p["full_name"] for p in view["passengers"]] == ["Test Person One", "Test Person Two"]
+    assert view["link_expires_at"]
+
+    # Office pages stay closed to a guide
+    for path in ("/trips", "/buses/2", "/layouts"):
+        assert client.get(path, headers=guide).status_code == 401
+
+
+def test_guide_seats_and_marks_and_the_office_sees_it(client, office):
+    ready_bus(client, office, 1)
+    guide = guide_link(client, office, 1)
+    assert client.put("/guide/seats/2", headers=guide, json={"seat_number": 4}).status_code == 200
+
+    check_id = str(uuid.uuid4())
+    assert client.post("/guide/checks", headers=guide,
+                       json={"id": check_id, "label": "Hotel"}).status_code == 201
+    assert client.put(f"/guide/checks/{check_id}/marks/2", headers=guide,
+                      json={"status": "absent"}).status_code == 200
+
+    office_view = client.get("/buses/1", headers=office).json()
+    assert {p["id"]: p["seat"] for p in office_view["passengers"]}[2] == 4
+    check = office_view["checks"][0]
+    assert check["made_by"] == "guide"
+    assert check["marks"]["2"] == {**check["marks"]["2"], "status": "absent", "marked_by": "guide"}
+
+
+def test_guide_cannot_touch_another_bus(client, office):
+    ready_bus(client, office, 1)
+    guide = guide_link(client, office, 1)
+    other_check = str(uuid.uuid4())
+    client.post("/buses/2/checks", headers=office, json={"id": other_check, "label": "Bus 2"})
+
+    assert client.put(f"/guide/checks/{other_check}/marks/1", headers=guide,
+                      json={"status": "present"}).status_code == 404
+
+
+def test_a_new_link_replaces_the_old_one_and_revoking_stops_it(client, office):
+    first = guide_link(client, office, 1)
+    second = guide_link(client, office, 1)
+    assert client.get("/guide/bus", headers=first).status_code == 401
+    assert client.get("/guide/bus", headers=second).status_code == 200
+
+    assert client.delete("/buses/1/guide-link", headers=office).json() == {"revoked": 1}
+    assert client.get("/guide/bus", headers=second).status_code == 401
+
+
+def test_finishing_the_trip_ends_links_for_good(client, office):
+    guide = guide_link(client, office, 1)
+    client.post("/trips/1/finish", headers=office)
+    assert client.get("/guide/bus", headers=guide).status_code == 401
+    assert client.post("/buses/1/guide-link", headers=office).status_code == 409
+
+    client.delete("/trips/1/finish", headers=office)  # reopened
+    assert client.get("/guide/bus", headers=guide).status_code == 401
+
+
+def test_links_expire_and_old_trips_get_none(client, office, db):
+    guide = guide_link(client, office, 1)
+    expires = client.get("/trips/1", headers=office).json()["buses"][0]["guide_link_expires_at"]
+    assert expires.startswith("2026-12-17T23:59:59")  # 5 days after departure, Sofia time
+
+    db.execute(f"UPDATE {APP}.guide_links SET created_at = now() - interval '2 days', "
+               "expires_at = now() - interval '1 second'")
+    assert client.get("/guide/bus", headers=guide).status_code == 401
+
+    db.execute(f"UPDATE {SRC}.trips SET departure_date = '2026-01-10' WHERE id = 1")
+    assert client.post("/buses/1/guide-link", headers=office).status_code == 409
+
+
+def test_wrong_guide_tokens_lock_the_address_out(client):
+    for _ in range(5):
+        assert client.get("/guide/bus", headers={"X-Guide-Token": "guess"}).status_code == 401
+    assert client.get("/guide/bus", headers={"X-Guide-Token": "guess"}).status_code == 429

@@ -24,7 +24,7 @@ When the Management System deletes a passenger, bus or trip, the matching rows h
 
 ## Status
 - [x] Database schema, limited role and tests
-- [ ] API
+- [x] API (office and guide), with tests
 - [ ] Phone screens (PWA)
 - [ ] Offline mode
 - [ ] Deployment

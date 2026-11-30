@@ -21,6 +21,10 @@ It is a separate project from the Enev Group Management System, but reads the sa
 ## Map
 | Path | What |
 | --- | --- |
+| `backend/main.py` | API: office routes (Bearer login) and guide routes (`X-Guide-Token`, one bus only) |
+| `backend/auth.py` | Office password and tokens, guide link tokens, lockout after wrong tries |
+| `backend/layouts.py` | Seat plan format and its validation |
+| `backend/database.py` | Connection pool (as `bus_check_app`); tables are always written as `{APP}.x` / `{SRC}.x` |
 | `backend/schema.py` | Tables, role grants, row-level security |
 | `backend/setup_db.py` | One-off setup of a database (test first, then real) |
 | `backend/config.py` | Reads settings from the environment or `local-secrets.txt` |
@@ -29,6 +33,7 @@ It is a separate project from the Enev Group Management System, but reads the sa
 
 ## Commands
 - Tests: `cd backend; .venv\Scripts\python -m pytest -q tests` (once: `.venv\Scripts\python -m pip install -r requirements-dev.txt`). They need `BUS_CHECK_TEST_ADMIN_URL` (TEST project, postgres user) and only touch the `buscheck_pytest*` schemas and the `bus_check_pytest` role.
+- Run the API locally: `cd backend; .venv\Scripts\python -m uvicorn main:app --port 8002` (docs only with `BUS_CHECK_ENABLE_DOCS=1`; never on Render). Needs `BUS_CHECK_DATABASE_URL`, `BUS_CHECK_PASSWORD_HASH`, `BUS_CHECK_SECRET_KEY`, `BUS_CHECK_FRONTEND_URL`.
 - Set up a database: `cd backend; .venv\Scripts\python setup_db.py [--dry-run]`.
 - `requirements.txt` pins exact versions.
 

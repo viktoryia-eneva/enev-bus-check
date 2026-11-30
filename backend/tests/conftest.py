@@ -112,6 +112,44 @@ def db():
         yield connection
 
 
+TEST_PASSWORD = "test-password-only-for-tests"
+_hash_cache: dict[str, str] = {}
+
+
+@pytest.fixture()
+def client(db):
+    """The API, acting as the test role on the test schemas."""
+    import os
+
+    os.environ["BUS_CHECK_DATABASE_URL"] = admin_url()
+    os.environ["BUS_CHECK_DB_ROLE"] = ROLE
+    os.environ["BUS_CHECK_APP_SCHEMA"] = APP
+    os.environ["BUS_CHECK_SOURCE_SCHEMA"] = SRC
+    os.environ["BUS_CHECK_SECRET_KEY"] = "test-secret-key-only-for-tests-0123456789abcdef"
+    os.environ["BUS_CHECK_FRONTEND_URL"] = "https://bus.example.test"
+    os.environ.pop("BUS_CHECK_ENABLE_DOCS", None)
+
+    import auth
+    if "BUS_CHECK_PASSWORD_HASH" not in _hash_cache:
+        _hash_cache["BUS_CHECK_PASSWORD_HASH"] = auth.hash_password(TEST_PASSWORD)
+    os.environ["BUS_CHECK_PASSWORD_HASH"] = _hash_cache["BUS_CHECK_PASSWORD_HASH"]
+
+    import database
+    import main
+    from fastapi.testclient import TestClient
+
+    assert database.APP == APP and database.SRC == SRC, "tests must never use real schemas"
+    auth.clear_failures()
+    yield TestClient(main.app)
+
+
+@pytest.fixture()
+def office(client):
+    response = client.post("/auth/login", json={"password": TEST_PASSWORD})
+    assert response.status_code == 200
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
 @contextmanager
 def as_app(connection):
     """Run statements as the app role, in one transaction."""
