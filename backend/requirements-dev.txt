@@ -1,0 +1,4 @@
+-r requirements.txt
+
+# Only for running the tests
+pytest==9.2.0

@@ -1,0 +1,53 @@
+# ENEV Bus Check – agent guide
+
+Read this file at the start of every session. It is the project map and the rules that always apply.
+
+## What this is
+A phone app (PWA) for the person in the coach on an Enev Group trip. She picks a trip and a bus, sees the bus seat map, puts each passenger on the seat they sit on (once per trip) and then, at every stop, marks who is back on board. Works without internet and syncs later.
+
+It is a separate project from the Enev Group Management System, but reads the same database: trips, buses and passengers come from the Management System tables, so nothing is typed twice.
+
+## Data and access (the most important rule)
+- Shared PostgreSQL on Supabase. Management System tables live in `public` (`SOURCE_SCHEMA`); this app's own tables live in `bus_check` (`APP_SCHEMA`).
+- At runtime the app connects as the limited role `bus_check_app`. It can read only:
+  - `trips`: id, destination, departure_date, departure_time, meeting_point
+  - `trip_buses`: id, trip_id, name, seats
+  - `bookings`: id, trip_id, bus_id, status, phone
+  - `passengers`: id, booking_id, full_name
+  and read/write the `bus_check` tables. **Never** widen this to EGN, prices, payments or expenses. The list lives in `backend/schema.py` (`READ_COLUMNS`) and is covered by tests.
+- This app never writes to Management System tables.
+- `backend/setup_db.py` creates the schema, tables, role and grants. It needs the admin (postgres) address and is run by hand, test database first.
+
+## Map
+| Path | What |
+| --- | --- |
+| `backend/schema.py` | Tables, role grants, row-level security |
+| `backend/setup_db.py` | One-off setup of a database (test first, then real) |
+| `backend/config.py` | Reads settings from the environment or `local-secrets.txt` |
+| `backend/tests/` | Tests, run against the TEST Supabase project only |
+| `backend/local-secrets.txt` | Database addresses and passwords – git-ignored, never read aloud or commit |
+
+## Commands
+- Tests: `cd backend; .venv\Scripts\python -m pytest -q tests` (once: `.venv\Scripts\python -m pip install -r requirements-dev.txt`). They need `BUS_CHECK_TEST_ADMIN_URL` (TEST project, postgres user) and only touch the `buscheck_pytest*` schemas and the `bus_check_pytest` role.
+- Set up a database: `cd backend; .venv\Scripts\python setup_db.py [--dry-run]`.
+- `requirements.txt` pins exact versions.
+
+## Project rules
+- Seats are remembered per bus for the whole trip; a check (stop) records present/absent per passenger.
+- A passenger is shown on a bus only while their booking is active and its `bus_id` is that bus; a stale seat from an earlier bus is ignored.
+- Ids of checks are UUIDs so the phone can create them offline.
+- Timestamps are `timestamptz`.
+- A trip is finished only by hand ("Приключи"); after 4 days from departure the app suggests it. Finished trips stay readable and can be reopened.
+
+## Rules for all ENEV projects
+**Language.** Talk to the owner in Bulgarian. Code, comments and commit messages in English.
+
+**Modern web.** For any HTML, CSS or client-side JS work, use the `modern-web-guidance` skill first. Baseline target: **Baseline Widely available**. Prefer native platform features over custom JS or libraries.
+
+**Design must not look AI-generated.** No generic purple gradient hero, stock copy, or three identical icon cards. Use the ENEV brand and copy that sounds like the company. Ask about the look before inventing one.
+
+**Security and privacy.**
+- The shared database holds client names, phones and EGN numbers. Never paste them into external services, logs or commits.
+- Never commit secrets. Never send project data to unknown or "free" AI APIs.
+
+**Workflow.** Plan before large changes. Ask before deleting data, changing the schema of the real database or pushing. Run the tests before saying a change is done.
