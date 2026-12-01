@@ -28,7 +28,7 @@ export default function Login({ onDone }) {
         <Icon name="bus" size={30} />
         <span className="route-line dashed" />
       </div>
-      <p className="eyebrow">ENEV · ПРОВЕРКА В АВТОБУСА</p>
+      <p className="eyebrow">ENEV · BUS CHECK</p>
       <h1 className="display">Добре дошла</h1>
       <p className="lede">Влез, за да видиш екскурзиите и автобусите.</p>
 

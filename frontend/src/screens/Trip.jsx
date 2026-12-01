@@ -173,7 +173,7 @@ function GuideLinkSheet({ bus, onClose, onChanged }) {
     const text = `Линк за ${bus.name}: ${link.url}`
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'ENEV · проверка в автобуса', text, url: link.url })
+        await navigator.share({ title: 'ENEV Bus Check', text, url: link.url })
       } catch { /* closed by the user */ }
       return
     }
