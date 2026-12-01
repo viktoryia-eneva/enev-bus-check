@@ -1,0 +1,59 @@
+# Render Blueprint: the API and the phone app as two services, like the
+# Management System. Secrets are entered in the Render dashboard
+# (sync: false), never written here.
+services:
+  - type: web
+    name: enev-bus-check-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      # postgres URL of the REAL project, user bus_check_app (never postgres)
+      - key: BUS_CHECK_DATABASE_URL
+        sync: false
+      # from: python make_password_hash.py (the password itself is never stored)
+      - key: BUS_CHECK_PASSWORD_HASH
+        sync: false
+      - key: BUS_CHECK_SECRET_KEY
+        generateValue: true
+      # address of the phone app below, e.g. https://enev-bus-check.onrender.com
+      - key: BUS_CHECK_FRONTEND_URL
+        sync: false
+
+  - type: web
+    name: enev-bus-check
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    autoDeploy: false
+    envVars:
+      # address of the API above, e.g. https://enev-bus-check-api.onrender.com
+      - key: VITE_API_URL
+        sync: false
+    routes:
+      # every page (/trip/1, /bus/2, /g ...) is the same app
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      # the app updates itself only if the worker file is always fresh
+      - path: /sw.js
+        name: Cache-Control
+        value: no-cache
+      - path: /index.html
+        name: Cache-Control
+        value: no-cache
