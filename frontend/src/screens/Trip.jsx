@@ -4,11 +4,13 @@ import { dateTime, daysAway, longDate, people } from '../format.js'
 import Icon from '../Icon.jsx'
 import { back, go } from '../nav.js'
 import { Sheet, Spinner, useToast } from '../ui.jsx'
+import { LayoutPicker } from './OfficeBus.jsx'
 
 export default function Trip({ tripId }) {
   const [trip, setTrip] = useState(null)
   const [error, setError] = useState('')
   const [linkBus, setLinkBus] = useState(null)
+  const [planBus, setPlanBus] = useState(null)
   const [confirmFinish, setConfirmFinish] = useState(false)
   const toast = useToast()
 
@@ -72,6 +74,7 @@ export default function Trip({ tripId }) {
             {trip.buses.map((bus, index) => (
               <li key={bus.id} style={{ '--i': index }}>
                 <BusCard bus={bus} finished={Boolean(trip.finished_at)}
+                  onOpen={() => (bus.layout_id ? go(`/bus/${bus.id}`) : setPlanBus(bus))}
                   onLink={() => setLinkBus(bus)} />
               </li>
             ))}
@@ -86,6 +89,11 @@ export default function Trip({ tripId }) {
               </button>
             )}
           </div>
+
+          {/* A bus without a seat plan: choose it first, then go in */}
+          <LayoutPicker open={Boolean(planBus)} busId={planBus?.id} changing={false}
+            onClose={() => setPlanBus(null)}
+            onChosen={() => { const id = planBus.id; setPlanBus(null); go(`/bus/${id}`) }} />
 
           <GuideLinkSheet bus={linkBus} onClose={() => setLinkBus(null)} onChanged={load} />
 
@@ -105,11 +113,11 @@ export default function Trip({ tripId }) {
   )
 }
 
-function BusCard({ bus, finished, onLink }) {
+function BusCard({ bus, finished, onOpen, onLink }) {
   const seatedShare = bus.passenger_count ? bus.seated_count / bus.passenger_count : 0
   return (
     <article className="bus-card">
-      <button type="button" className="bus-card-open" onClick={() => go(`/bus/${bus.id}`)}>
+      <button type="button" className="bus-card-open" onClick={onOpen}>
         <span className="bus-card-head">
           <span className="bus-card-name">{bus.name}</span>
           {bus.layout_name
@@ -123,7 +131,7 @@ function BusCard({ bus, finished, onLink }) {
         <span className="progress" aria-hidden="true">
           <span style={{ transform: `scaleX(${seatedShare})` }} />
         </span>
-        <span className="bus-card-go">Отвори автобуса <Icon name="next" size={16} /></span>
+        <span className="bus-card-go">{bus.layout_id ? 'Отвори автобуса' : 'Избери схема и влез'} <Icon name="next" size={16} /></span>
       </button>
       {!finished && (
         <button type="button" className="bus-card-link" onClick={onLink}>

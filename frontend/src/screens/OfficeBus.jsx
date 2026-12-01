@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { busApi, errorText, officeApi } from '../api.js'
 import BusScreen, { BusHeader } from '../BusScreen.jsx'
 import Icon from '../Icon.jsx'
@@ -11,6 +11,18 @@ export default function OfficeBus({ busId }) {
   const [reload, setReload] = useState(0)
   const [toDelete, setToDelete] = useState(null)
   const toast = useToast()
+
+  // A bus without a seat plan opens straight on choosing one (only once,
+  // so closing the list leaves the "choose" button instead)
+  const askedForPlan = useRef(false)
+  const [hasPlan, setHasPlan] = useState(true)
+  const onView = useCallback((view) => {
+    setHasPlan(Boolean(view.layout))
+    if (!view.layout && !askedForPlan.current) {
+      askedForPlan.current = true
+      setPicker(true)
+    }
+  }, [])
 
   async function deleteCheck() {
     const { check, done } = toDelete
@@ -41,9 +53,10 @@ export default function OfficeBus({ busId }) {
         )}
         onDeleteCheck={(check, done) => setToDelete({ check, done })}
         onChooseLayout={() => setPicker(true)}
+        onView={onView}
       />
 
-      <LayoutPicker open={picker} busId={busId} onClose={() => setPicker(false)}
+      <LayoutPicker open={picker} busId={busId} changing={hasPlan} onClose={() => setPicker(false)}
         onChosen={() => { setPicker(false); setReload((n) => n + 1) }} />
 
       <Sheet open={Boolean(toDelete)} onClose={() => setToDelete(null)}
@@ -58,7 +71,7 @@ export default function OfficeBus({ busId }) {
   )
 }
 
-function LayoutPicker({ open, busId, onClose, onChosen }) {
+export function LayoutPicker({ open, busId, changing, onClose, onChosen }) {
   const [layouts, setLayouts] = useState(null)
   const [busy, setBusy] = useState(false)
   const toast = useToast()
@@ -87,8 +100,12 @@ function LayoutPicker({ open, busId, onClose, onChosen }) {
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title="Схема на автобуса">
-      <p className="sheet-text muted">Хората остават на номерата си. Ако новата схема няма някой номер, човекът остава без място.</p>
+    <Sheet open={open} onClose={onClose} title={changing ? "Смени схемата" : "Избери схема на автобуса"}>
+      <p className="sheet-text muted">
+        {changing
+          ? "Хората остават на номерата си. Ако новата схема няма някой номер, човекът остава без място."
+          : "Кой автобус ще пътува? Можеш да го смениш по всяко време."}
+      </p>
       {!layouts && <Spinner />}
       {layouts && (
         <ul className="layout-list">

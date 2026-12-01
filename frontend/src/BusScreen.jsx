@@ -13,7 +13,7 @@ import { Segmented, Sheet, Spinner, useToast } from './ui.jsx'
 const REFRESH_MS = 4000
 const NEXT_STATUS = { undefined: 'present', present: 'absent', absent: 'present' }
 
-export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDeleteCheck, onChooseLayout }) {
+export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDeleteCheck, onChooseLayout, onView }) {
   const [view, setView] = useState(null)
   const [error, setError] = useState('')
   const [mode, setMode] = useState(null)
@@ -30,12 +30,13 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
     try {
       const data = await api.load()
       if (pending.current === 0) setView(data)
+      onView?.(data)
       setError('')
     } catch (problem) {
       if (problem.status === 401 && onDeadLink) onDeadLink()
       else setError(errorText(problem))
     }
-  }, [api, onDeadLink])
+  }, [api, onDeadLink, onView])
 
   useEffect(() => {
     load()
