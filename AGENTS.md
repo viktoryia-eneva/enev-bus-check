@@ -41,7 +41,7 @@ It is a separate project from the Enev Group Management System, but reads the sa
 - Demo for building the app: `cd backend; .venv\Scripts\python demo_db.py` (once, or to reset), then `.venv\Scripts\python run_demo.py` (API on 8002) and `cd frontend; npm run dev` (app on 5174; 5173 is the Management System). The demo password is `BUS_CHECK_DEMO_PASSWORD` in `local-secrets.txt`.
 
 ## Look of the app
-Warm paper (`#f6f2ea`), ink blue (`#1b2a40`), terracotta (`#c2552d`). Lora for headings, Manrope for text, JetBrains Mono for small labels, all self-hosted (no Google requests). Trips are boarding-ticket cards; words are the coach's ("качени", "тръгване", "сборен пункт"). Movement: view transitions between screens, the name flies onto its seat, seats rise in one after another. Every animation respects reduced motion.
+Cream paper (`#f6f2ea`), deep teal (`#0b3c47`, `#0e6f7a`) and gold (`#c9a046`), taken from the ENEV logo. Lora for headings, Manrope for text, JetBrains Mono for small labels, all self-hosted (no Google requests). Trips are boarding-ticket cards; words are the coach's ("качени", "тръгване", "сборен пункт"). Movement: view transitions between screens, the name flies onto its seat, seats rise in one after another. Every animation respects reduced motion.
 - `requirements.txt` pins exact versions.
 
 ## Project rules

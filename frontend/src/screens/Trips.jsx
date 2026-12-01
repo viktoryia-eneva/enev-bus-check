@@ -93,7 +93,7 @@ function TripTicket({ trip }) {
       <span className="ticket-stub">
         <span>{trip.bus_count === 1 ? '1 АВТОБУС' : `${trip.bus_count} АВТОБУСА`}</span>
         {trip.suggest_finish
-          ? <span className="chip chip-clay">Време е да приключиш</span>
+          ? <span className="chip chip-gold">Време е да приключиш</span>
           : <span className="ticket-when">{trip.finished_at ? 'приключена' : daysAway(trip.departure_date)}</span>}
       </span>
     </button>

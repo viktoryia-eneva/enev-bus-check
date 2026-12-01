@@ -114,7 +114,7 @@ function BusCard({ bus, finished, onLink }) {
           <span className="bus-card-name">{bus.name}</span>
           {bus.layout_name
             ? <span className="eyebrow">{bus.layout_name}</span>
-            : <span className="chip chip-clay">Избери схема</span>}
+            : <span className="chip chip-gold">Избери схема</span>}
         </span>
         <span className="bus-card-count">
           <span className="big-number">{bus.seated_count}</span>
