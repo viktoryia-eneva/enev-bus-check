@@ -280,6 +280,14 @@ html:active-view-transition-type(backward)::view-transition-new(root) { animatio
 .unseated-title strong { color: var(--teal-deep); }
 .name-chips.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 0 18px 2px; }
 .name-chips.scroll .name-chip { flex: none; }
+/* Everyone without a seat, A to Z; long lists scroll inside the bar */
+.name-chips.all { max-height: min(42dvh, 340px); overflow-y: auto; overscroll-behavior: contain; padding-bottom: 2px; }
+.search-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.search-row input { min-height: 44px; font-size: 16px; }
+.search-row .count { flex: none; }
+.picked-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.picked-row .unseated-title { flex: 1; margin: 0; }
+.picked-row .cancel { margin: 0; min-height: 36px; }
 .all-seated { display: flex; align-items: center; gap: 8px; justify-content: center; color: var(--ok); font-weight: 600; margin: 18px 0; }
 
 /* ---- the coach and its seats ---------------------------------------------- */

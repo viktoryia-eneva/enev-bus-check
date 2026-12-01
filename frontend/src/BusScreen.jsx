@@ -18,6 +18,7 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
   const [error, setError] = useState('')
   const [mode, setMode] = useState(null)
   const [selected, setSelected] = useState(null)
+  const [query, setQuery] = useState('')
   const [moving, setMoving] = useState(null)
   const [checkId, setCheckId] = useState(null)
   const [person, setPerson] = useState(null)
@@ -74,6 +75,11 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
   if (!view) return <section className="screen">{header(null)}<Spinner /></section>
 
   const unseated = passengers.filter((p) => p.seat == null)
+  // "анг" finds "Васил Ангелов", wherever it is in the name
+  const needle = query.trim().toLocaleLowerCase('bg')
+  const shown = needle
+    ? unseated.filter((p) => p.full_name.toLocaleLowerCase('bg').includes(needle))
+    : unseated
   const marks = check?.marks ?? {}
   const present = passengers.filter((p) => marks[p.id]?.status === 'present').length
   const total = passengers.length
@@ -90,6 +96,7 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
     const transition = withTransition(() => {
       setView(after)
       setSelected(null)
+      setQuery('')
     })
     const done = () => setMoving(null)
     if (transition) transition.finished.finally(done)
@@ -222,20 +229,34 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
         </div>
       )}
 
-      {currentMode === 'seats' && view.layout && unseated.length > 0 && (
-        <section className="unseated-bar" aria-label="Без място">
-          <p className="unseated-title">
-            {selected
-              ? <>Докосни свободно място за <strong>{passengers.find((p) => p.id === selected)?.full_name}</strong></>
-              : <>Без място <span className="count">{unseated.length}</span> · избери човек</>}
-          </p>
-          <div className="name-chips scroll">
-            {unseated.map((p) => (
+      {currentMode === 'seats' && view.layout && (unseated.length > 0 || selected) && (
+        <section className={`unseated-bar${selected ? ' compact' : ''}`} aria-label="Без място">
+          {selected ? (
+            <div className="picked-row">
+              <p className="unseated-title">
+                Докосни свободно място за <strong>{passengers.find((p) => p.id === selected)?.full_name}</strong>
+              </p>
+              <button type="button" className="button small-button cancel" onClick={() => setSelected(null)}>Откажи</button>
+            </div>
+          ) : (
+            <>
+              <div className="search-row">
+                <label htmlFor="name-search" className="sr-only">Търси по име</label>
+                <input id="name-search" type="search" placeholder="Търси име" value={query}
+                  autoComplete="off" enterKeyHint="search" spellCheck={false}
+                  onChange={(event) => setQuery(event.target.value)} />
+                <span className="count">{shown.length === unseated.length ? unseated.length : `${shown.length} от ${unseated.length}`}</span>
+              </div>
+              {shown.length === 0 && <p className="muted small">Няма човек без място с такова име.</p>}
+            </>
+          )}
+          <div className={`name-chips${selected ? ' scroll' : ' all'}`}>
+            {(selected ? unseated.filter((p) => p.id === selected) : shown).map((p) => (
               <button key={p.id} type="button"
                 className={`name-chip${p.id === selected ? ' picked' : ''}`}
                 style={{ viewTransitionName: p.id === moving ? 'mover' : undefined }}
                 aria-pressed={p.id === selected}
-                onClick={() => setSelected(p.id === selected ? null : p.id)}>
+                onClick={() => withTransition(() => setSelected(p.id === selected ? null : p.id))}>
                 <span className="avatar">{initials(p.full_name)}</span>
                 {p.full_name}
               </button>
