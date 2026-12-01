@@ -1,6 +1,7 @@
 // Talks to the ENEV Bus Check API. The office uses a login token; a guide
 // uses the secret from the link. Nothing else is stored on the phone.
 
+import { t } from './i18n.js'
 import { forget, recall, remember } from './offline.js'
 
 const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:8002').replace(/\/$/, '')
@@ -143,19 +144,19 @@ export function guideApi(token) {
 
 // Bulgarian text for the errors people can actually meet
 export function errorText(error) {
-  if (error.status === 0) return 'Няма връзка с интернет. Опитай пак след малко.'
+  if (error.status === 0) return t('errOffline')
   if (error.status === 429) {
     const minutes = Math.max(1, Math.ceil(error.retryAfter / 60))
-    return `Твърде много грешни опити. Опитай пак след ${minutes} мин.`
+    return t('errTooMany', { min: minutes })
   }
   const known = {
-    'Incorrect password': 'Грешна парола.',
-    'Seat is taken': 'Това място вече е заето.',
-    'Choose a seat plan first': 'Първо избери схема на автобуса.',
-    'No such seat in this plan': 'Няма такова място в схемата.',
-    'The trip is finished': 'Екскурзията е приключена.',
-    'The trip is too long ago': 'Екскурзията е твърде отдавна.',
-    'This link is no longer active': 'Линкът вече не е активен.',
+    'Incorrect password': 'errPassword',
+    'Seat is taken': 'errSeatTaken',
+    'Choose a seat plan first': 'errChoosePlan',
+    'No such seat in this plan': 'errNoSeat',
+    'The trip is finished': 'errTripFinished',
+    'The trip is too long ago': 'errTooLongAgo',
+    'This link is no longer active': 'errLinkDead',
   }
-  return known[error.message] || 'Нещо се обърка. Опитай пак.'
+  return t(known[error.message] || 'errGeneric')
 }

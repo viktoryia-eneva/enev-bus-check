@@ -5,11 +5,13 @@ Builds two schemas in the TEST Supabase project, like the tests do:
   buscheck_demo      this app's tables (with the company's seat plans)
 and the NOLOGIN role bus_check_demo. Run again to start from scratch.
 
-    .venv\\Scripts\\python demo_db.py
+    .venv\\Scripts\\python demo_db.py         Bulgarian demo data
+    .venv\\Scripts\\python demo_db.py --en    English demo data (for the CV)
 
 Then start the API on it with run_demo.py.
 """
 import random
+import sys
 from datetime import date, timedelta
 
 import psycopg
@@ -68,18 +70,33 @@ TRIPS = [
 ]
 
 
-def full_name(rng, used):
+# The same demo in English, for screenshots and a CV
+FIRST_EN = ["Anna", "Ben", "Clara", "David", "Emma", "George", "Hannah", "Jack",
+            "Laura", "Mark", "Nina", "Oliver", "Paula", "Sam", "Sofia", "Tom",
+            "Victoria", "Daniel", "Eva", "Peter"]
+LAST_EN = ["Walker", "Hughes", "Carter", "Bennett", "Foster", "Morgan", "Turner",
+           "Parker", "Reed", "Cooper", "Hayes", "Ellis"]
+TRIPS_EN = [
+    ("Istanbul", 2, "06:30", "National Palace of Culture, by the fountains",
+     [("Coach 1", 55, 48), ("Coach 2", 51, 39)]),
+    ("Ohrid", 9, "07:00", "Hotel Pliska", [("Coach 1", 55, 44)]),
+    ("Bucharest", 16, "06:00", "James Bourchier metro station", [("Coach 1", 51, 30)]),
+    ("Thessaloniki", -6, "05:45", "National Palace of Culture, by the fountains", [("Coach 1", 54, 50)]),
+]
+
+
+def full_name(rng, used, english=False):
     while True:
-        first = rng.choice(FIRST)
-        last = rng.choice(LAST)
-        if first.endswith("а"):
+        first = rng.choice(FIRST_EN if english else FIRST)
+        last = rng.choice(LAST_EN if english else LAST)
+        if not english and first.endswith("а"):
             last += "а"
         if (first, last) not in used:
             used.add((first, last))
             return f"{first} {last}"
 
 
-def build(connection):
+def build(connection, english=False):
     rng = random.Random(7)
     with connection.transaction():
         connection.execute(f"DROP SCHEMA IF EXISTS {APP} CASCADE")
@@ -99,7 +116,7 @@ def build(connection):
             )
 
         used = set()
-        for destination, days, hour, meeting, buses in TRIPS:
+        for destination, days, hour, meeting, buses in (TRIPS_EN if english else TRIPS):
             day = (date.today() + timedelta(days=days)).isoformat()
             trip_id = connection.execute(
                 f"INSERT INTO {SRC}.trips (destination, departure_date, departure_time, "
@@ -125,7 +142,7 @@ def build(connection):
                         connection.execute(
                             f"INSERT INTO {SRC}.passengers (booking_id, full_name) "
                             f"VALUES (%s, %s)",
-                            (booking_id, full_name(rng, used)),
+                            (booking_id, full_name(rng, used, english)),
                         )
                     left -= size
 
@@ -135,5 +152,5 @@ if __name__ == "__main__":
     if not url:
         raise SystemExit("BUS_CHECK_TEST_ADMIN_URL is not set (TEST project only)")
     with psycopg.connect(url) as connection:
-        build(connection)
+        build(connection, english="--en" in sys.argv)
     print(f"Demo data ready in {SRC} / {APP} (made-up people only).")

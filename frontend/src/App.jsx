@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { busApi, session } from './api.js'
 import { outbox } from './offline.js'
 import { usePath } from './nav.js'
+import { useLang } from './i18n.js'
 import { ToastProvider } from './ui.jsx'
 import Login from './screens/Login.jsx'
 import Trips from './screens/Trips.jsx'
@@ -45,9 +46,11 @@ function OfficeApp() {
 export default function App() {
   // A guide link opens only the guide screen, never the office app
   const isGuide = location.pathname === '/g'
+  // A new language redraws every screen with the new texts
+  const lang = useLang()
   return (
     <ToastProvider>
-      <main className="app">{isGuide ? <Guide /> : <OfficeApp />}</main>
+      <main className="app" key={lang}>{isGuide ? <Guide /> : <OfficeApp />}</main>
     </ToastProvider>
   )
 }

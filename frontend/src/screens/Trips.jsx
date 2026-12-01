@@ -3,7 +3,8 @@ import { errorText, logout, officeApi } from '../api.js'
 import { clock, daysAway, greeting, shortDate } from '../format.js'
 import Icon from '../Icon.jsx'
 import { go, withTransition } from '../nav.js'
-import { Segmented, Spinner } from '../ui.jsx'
+import { t } from '../i18n.js'
+import { LangSwitch, Segmented, Spinner } from '../ui.jsx'
 
 // Remember the tab while moving between screens
 let lastTab = 'upcoming'
@@ -30,30 +31,31 @@ export default function Trips() {
   return (
     <section className="screen">
       <header className="topbar">
-        <p className="eyebrow">ENEV · ЕКСКУРЗИИ</p>
-        <button type="button" className="icon-button" onClick={logout} aria-label="Изход">
+        <p className="eyebrow">{t('tripsEyebrow')}</p>
+        <LangSwitch compact />
+        <button type="button" className="icon-button" onClick={logout} aria-label={t('logout')}>
           <Icon name="logout" />
         </button>
       </header>
       <h1 className="display">{greeting()}</h1>
 
-      <Segmented label="Екскурзии" value={tab} onChange={changeTab} options={[
-        { value: 'upcoming', label: 'Предстоящи' },
-        { value: 'past', label: 'Минали' },
+      <Segmented label={t('trips')} value={tab} onChange={changeTab} options={[
+        { value: 'upcoming', label: t('upcoming') },
+        { value: 'past', label: t('past') },
       ]} />
 
       {trips?.savedAt && (
-        <p className="sync offline" role="status"><span className="sync-dot" aria-hidden="true" />Без интернет<span className="sync-note">данни от {clock(trips.savedAt)}</span></p>
+        <p className="sync offline" role="status"><span className="sync-dot" aria-hidden="true" />{t('offline')}<span className="sync-note">{t('dataFrom', { time: clock(trips.savedAt) })}</span></p>
       )}
       {error && <p className="form-error">{error}</p>}
       {!trips && !error && <Spinner />}
       {trips && trips.length === 0 && (
         <div className="empty">
-          <p className="empty-title">{tab === 'past' ? 'Още няма минали екскурзии' : 'Няма предстоящи екскурзии'}</p>
+          <p className="empty-title">{t(tab === 'past' ? 'noPast' : 'noUpcoming')}</p>
           <p className="muted">
             {tab === 'past'
-              ? 'Екскурзиите идват тук, когато ги приключиш.'
-              : 'Новите екскурзии се добавят в Management System.'}
+              ? t('pastHint')
+              : t('upcomingHint')}
           </p>
         </div>
       )}
@@ -78,7 +80,7 @@ function TripTicket({ trip }) {
     }}>
       <span className="ticket-main">
         <span className="ticket-meta">
-          <span>ТРЪГВАНЕ</span>
+          <span>{t('departure')}</span>
           <span>{shortDate(trip.departure_date)}{trip.departure_time ? ` · ${trip.departure_time}` : ''}</span>
         </span>
         <span className="ticket-route" aria-hidden="true">
@@ -89,10 +91,10 @@ function TripTicket({ trip }) {
         <span className="ticket-title">{trip.destination}</span>
       </span>
       <span className="ticket-stub">
-        <span>{trip.bus_count === 1 ? '1 АВТОБУС' : `${trip.bus_count} АВТОБУСА`}</span>
+        <span>{t('coachesCaps', { n: trip.bus_count })}</span>
         {trip.suggest_finish
-          ? <span className="chip chip-gold">Време е да приключиш</span>
-          : <span className="ticket-when">{trip.finished_at ? 'приключена' : daysAway(trip.departure_date)}</span>}
+          ? <span className="chip chip-gold">{t('timeToFinish')}</span>
+          : <span className="ticket-when">{trip.finished_at ? t('finishedWord') : daysAway(trip.departure_date)}</span>}
       </span>
     </button>
   )

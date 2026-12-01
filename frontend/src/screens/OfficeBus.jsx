@@ -3,6 +3,7 @@ import { busApi, errorText, officeApi } from '../api.js'
 import BusScreen, { BusHeader } from '../BusScreen.jsx'
 import Icon from '../Icon.jsx'
 import { back } from '../nav.js'
+import { planName, t } from '../i18n.js'
 import { Sheet, Spinner, useToast } from '../ui.jsx'
 
 export default function OfficeBus({ busId }) {
@@ -29,7 +30,7 @@ export default function OfficeBus({ busId }) {
     setToDelete(null)
     try {
       await officeApi.deleteCheck(check.id)
-      toast(`„${check.label}“ е изтрита.`)
+      toast(t('checkDeleted', { label: check.label }))
       done()
     } catch (problem) {
       toast(errorText(problem), 'error')
@@ -40,14 +41,14 @@ export default function OfficeBus({ busId }) {
     <>
       <BusScreen key={reload} api={api}
         header={(view) => (
-          <BusHeader view={view} eyebrow="АВТОБУС"
+          <BusHeader view={view} eyebrow={t('coachEyebrow')}
             onBack={() => back(view ? `/trip/${view.trip.id}` : '/')} />
         )}
         layoutSlot={(view) => (
           <button type="button" className={`layout-chip${view.layout ? '' : ' missing'}`} onClick={() => setPicker(true)}>
             <Icon name="bus" size={18} />
-            <span>{view.layout ? `Схема ${view.layout.name}` : 'Избери схема на автобуса'}</span>
-            <span className="layout-chip-action">{view.layout ? 'смени' : ''}</span>
+            <span>{view.layout ? planName(view.layout).full : t('choosePlanLong')}</span>
+            <span className="layout-chip-action">{view.layout ? t('change') : ''}</span>
             <Icon name="next" size={16} />
           </button>
         )}
@@ -60,11 +61,11 @@ export default function OfficeBus({ busId }) {
         onChosen={() => { setPicker(false); setReload((n) => n + 1) }} />
 
       <Sheet open={Boolean(toDelete)} onClose={() => setToDelete(null)}
-        title={toDelete ? `Да изтрия ли „${toDelete.check.label}“?` : ''}>
-        <p className="sheet-text">Отметките в тази проверка ще се изтрият. Местата на хората остават.</p>
+        title={toDelete ? t('deleteQuestion', { label: toDelete.check.label }) : ''}>
+        <p className="sheet-text">{t('deleteCheckText')}</p>
         <div className="sheet-actions">
-          <button type="button" className="button" autoFocus onClick={() => setToDelete(null)}>Не</button>
-          <button type="button" className="button danger" onClick={deleteCheck}>Изтрий</button>
+          <button type="button" className="button" autoFocus onClick={() => setToDelete(null)}>{t('no')}</button>
+          <button type="button" className="button danger" onClick={deleteCheck}>{t('delete')}</button>
         </div>
       </Sheet>
     </>
@@ -89,8 +90,8 @@ export function LayoutPicker({ open, busId, changing, onClose, onChosen }) {
     setBusy(true)
     try {
       const result = await officeApi.chooseLayout(busId, layout.id)
-      let message = `Схема ${layout.name} е избрана.`
-      if (result.unseated.length) message += ` ${result.unseated.length} души останаха без място.`
+      let message = t('planChosen', { name: planName(layout).plate })
+      if (result.unseated.length) message += t('leftUnseated', { n: result.unseated.length })
       toast(message)
       onChosen()
     } catch (problem) {
@@ -100,11 +101,11 @@ export function LayoutPicker({ open, busId, changing, onClose, onChosen }) {
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title={changing ? "Смени схемата" : "Избери схема на автобуса"}>
+    <Sheet open={open} onClose={onClose} title={t(changing ? 'changePlan' : 'choosePlanLong')}>
       <p className="sheet-text muted">
         {changing
-          ? "Хората остават на номерата си. Ако новата схема няма някой номер, човекът остава без място."
-          : "Кой автобус ще пътува? Можеш да го смениш по всяко време."}
+          ? t('changePlanText')
+          : t('firstPlanText')}
       </p>
       {!layouts && <Spinner />}
       {layouts && (
@@ -114,8 +115,8 @@ export function LayoutPicker({ open, busId, changing, onClose, onChosen }) {
               <button type="button" className="layout-option" disabled={busy} onClick={() => choose(layout)}>
                 <MiniPlan plan={layout.plan} />
                 <span className="layout-option-text">
-                  <span className="layout-option-name">{layout.name.replace(/\s*\(.*\)$/, '')}</span>
-                  <span className="muted">{layout.seat_count} места</span>
+                  <span className="layout-option-name">{planName(layout).plate}</span>
+                  <span className="muted">{t('seatCount', { n: layout.seat_count })}</span>
                 </span>
                 <Icon name="next" size={18} />
               </button>

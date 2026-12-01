@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { errorText, login } from '../api.js'
 import Icon from '../Icon.jsx'
+import { t } from '../i18n.js'
+import { LangSwitch } from '../ui.jsx'
 
 export default function Login({ onDone }) {
   const [shown, setShown] = useState(false)
@@ -29,27 +31,28 @@ export default function Login({ onDone }) {
         <span className="route-line dashed" />
       </div>
       <p className="eyebrow">ENEV · BUS CHECK</p>
-      <h1 className="display">Добре дошла</h1>
-      <p className="lede">Влез, за да видиш екскурзиите и автобусите.</p>
+      <h1 className="display">{t('welcome')}</h1>
+      <p className="lede">{t('loginLede')}</p>
 
       <form className="login-form" onSubmit={submit}>
         <input type="text" name="username" autoComplete="username" value="enev" readOnly hidden />
-        <label htmlFor="password" className="field-label">Парола</label>
+        <label htmlFor="password" className="field-label">{t('password')}</label>
         <div className="password-field">
           <input id="password" name="password" type={shown ? 'text' : 'password'}
             autoComplete="current-password" enterKeyHint="go" required
             aria-describedby={error ? 'login-error' : undefined}
             aria-invalid={Boolean(error)} />
           <button type="button" className="icon-button" onClick={() => setShown(!shown)}
-            aria-label={shown ? 'Скрий паролата' : 'Покажи паролата'}>
+            aria-label={t(shown ? 'hidePassword' : 'showPassword')}>
             <Icon name={shown ? 'eyeOff' : 'eye'} />
           </button>
         </div>
         <p id="login-error" className="form-error" aria-live="polite">{error}</p>
         <button type="submit" className="button primary wide" disabled={busy}>
-          {busy ? 'Влизане…' : 'Влез'}
+          {t(busy ? 'signingIn' : 'signIn')}
         </button>
       </form>
+      <LangSwitch />
     </section>
   )
 }

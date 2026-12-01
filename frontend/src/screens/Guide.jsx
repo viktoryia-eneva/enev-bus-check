@@ -2,6 +2,8 @@ import { useCallback, useMemo, useState } from 'react'
 import { guideApi } from '../api.js'
 import BusScreen, { BusHeader } from '../BusScreen.jsx'
 import { dateTime } from '../format.js'
+import { t } from '../i18n.js'
+import { LangSwitch } from '../ui.jsx'
 import Icon from '../Icon.jsx'
 
 // The secret is after "#", so it never reaches any server log. It is kept
@@ -30,9 +32,10 @@ export default function Guide() {
           <Icon name="bus" size={30} />
           <span className="route-line dashed" />
         </div>
-        <p className="eyebrow">ENEV · ГИД</p>
-        <h1 className="display">Линкът вече не работи</h1>
-        <p className="lede">Екскурзията е приключила или офисът е изпратил нов линк. Поискай нов линк от ENEV.</p>
+        <p className="eyebrow">{t('guideEyebrow')}</p>
+        <h1 className="display">{t('linkDeadTitle')}</h1>
+        <p className="lede">{t('linkDeadText')}</p>
+        <LangSwitch />
       </section>
     )
   }
@@ -41,9 +44,9 @@ export default function Guide() {
     <BusScreen api={api} onDeadLink={onDeadLink}
       header={(view) => (
         <>
-          <BusHeader view={view} eyebrow="ENEV · ГИД" />
+          <BusHeader view={view} eyebrow={t('guideEyebrow')} />
           {view?.link_expires_at && (
-            <p className="muted small guide-note">Линкът работи до {dateTime(view.link_expires_at)}</p>
+            <p className="muted small guide-note">{t('linkWorksUntil', { when: dateTime(view.link_expires_at) })}</p>
           )}
         </>
       )} />

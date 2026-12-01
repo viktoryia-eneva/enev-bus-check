@@ -1,7 +1,9 @@
 // Draws a seat plan ({rows: [[cell, ...]]}) like the coach seen from above.
 // The caller decides how each seat looks and what a tap does.
 
-const LABELS = { driver: 'шофьор', guide: 'гид', wc: 'WC', stairs: 'стълби' }
+import { t } from './i18n.js'
+
+const LABELS = { driver: 'driver', guide: 'guideSeat', wc: 'WC', stairs: 'stairs' }
 
 export default function SeatMap({ plan, seat }) {
   const width = plan.rows[0]?.length || 5
@@ -28,11 +30,11 @@ export default function SeatMap({ plan, seat }) {
               let span = 1
               while (row[c + span] === 'door') span++
               cells.push(
-                <span key={`${r}-${c}`} className="cell door" style={{ gridColumn: `span ${span}` }}>врата</span>,
+                <span key={`${r}-${c}`} className="cell door" style={{ gridColumn: `span ${span}` }}>{t('door')}</span>,
               )
               c += span - 1
             } else if (LABELS[cell]) {
-              cells.push(<span key={`${r}-${c}`} className="cell label">{LABELS[cell]}</span>)
+              cells.push(<span key={`${r}-${c}`} className="cell label">{t(LABELS[cell])}</span>)
             } else {
               cells.push(<span key={`${r}-${c}`} className="cell" aria-hidden="true" />)
             }

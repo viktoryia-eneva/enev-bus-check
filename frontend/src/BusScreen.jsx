@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { errorText } from './api.js'
+import { t } from './i18n.js'
 import { outbox, useOnline, useOutbox, withPending } from './offline.js'
 import { clock, initials, longDate } from './format.js'
 import Icon from './Icon.jsx'
@@ -162,25 +163,25 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
       if (!rider) {
         return {
           className: selected ? 'seat-free target' : 'seat-free',
-          label: selected ? `Свободно място ${number}, сложи тук` : `Свободно място ${number}`,
-          onClick: () => (selected ? placeOnSeat(selected, number) : toast('Първо избери човек от списъка отдолу.')),
+          label: selected ? t('freeSeatHere', { n: number }) : t('freeSeat', { n: number }),
+          onClick: () => (selected ? placeOnSeat(selected, number) : toast(t('pickFirst'))),
         }
       }
       return {
         className: `seat-taken${rider.id === selected ? ' picked' : ''}`,
-        label: `Място ${number}: ${rider.full_name}`,
+        label: t('seatOf', { n: number, name: rider.full_name }),
         mark: initials(rider.full_name),
         transitionName,
-        onClick: () => (selected && selected !== rider.id ? toast('Това място е заето.') : setPerson(rider)),
+        onClick: () => (selected && selected !== rider.id ? toast(t('errSeatTaken')) : setPerson(rider)),
       }
     }
 
-    if (!rider) return { className: 'seat-free dim', label: `Свободно място ${number}`, onClick: undefined }
+    if (!rider) return { className: 'seat-free dim', label: t('freeSeat', { n: number }), onClick: undefined }
     const status = marks[rider.id]?.status
     const byOther = status && marks[rider.id].marked_by !== api.who
     return {
       className: `${status ? `seat-${status}` : 'seat-taken'}${byOther ? ' by-other' : ''}`,
-      label: `Място ${number}: ${rider.full_name}, ${status === 'present' ? 'качен' : status === 'absent' ? 'липсва' : 'не е отбелязан'}`,
+      label: `${t('seatOf', { n: number, name: rider.full_name })}, ${t(status === 'present' ? 'onBoardWord' : status === 'absent' ? 'missingWord' : 'unmarkedWord')}`,
       mark: status === 'present' ? <Icon name="check" size={16} /> : status === 'absent' ? <Icon name="x" size={16} /> : initials(rider.full_name),
       onClick: check ? () => setMark(rider.id, NEXT_STATUS[status]) : () => setNewCheck(true),
     }
@@ -195,20 +196,20 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
 
       <SyncStatus online={online && !savedAt} waiting={queue.count} sending={queue.sending} savedAt={savedAt} />
 
-      <Segmented label="Режим" value={currentMode}
+      <Segmented label={t('mode')} value={currentMode}
         onChange={(value) => withTransition(() => { setMode(value); setSelected(null) })}
-        options={[{ value: 'seats', label: 'Места' }, { value: 'check', label: 'Проверка' }]} />
+        options={[{ value: 'seats', label: t('seatsMode') }, { value: 'check', label: t('checkMode') }]} />
 
       {currentMode === 'seats' ? (
         <div className="counter">
           <span className="counter-number">{bySeat.size}</span>
-          <span className="eyebrow">/ {total} НАСТАНЕНИ</span>
+          <span className="eyebrow">/ {total} {t('seatedCaps')}</span>
         </div>
       ) : (
         <div className="counter">
           <span className="counter-number" key={present}>{present}</span>
-          <span className="eyebrow">/ {total} КАЧЕНИ</span>
-          {check && absent.length > 0 && <span className="chip chip-danger">{absent.length} липсват</span>}
+          <span className="eyebrow">/ {total} {t('boardedCaps')}</span>
+          {check && absent.length > 0 && <span className="chip chip-danger">{t('missingN', { n: absent.length })}</span>}
         </div>
       )}
       <div className="progress big" aria-hidden="true">
@@ -225,7 +226,7 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
             </button>
           ))}
           <button type="button" className="check-pill new" onClick={() => setNewCheck(true)}>
-            <Icon name="plus" size={16} /> Нова проверка
+            <Icon name="plus" size={16} /> {t('newCheck')}
           </button>
         </div>
       )}
@@ -234,33 +235,33 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
 
       {currentMode === 'check' && !check && (
         <div className="empty">
-          <p className="empty-title">Още няма проверки</p>
-          <p className="muted">Започни проверка на всяка спирка и отбележи кой се е качил.</p>
+          <p className="empty-title">{t('noChecks')}</p>
+          <p className="muted">{t('noChecksText')}</p>
           <button type="button" className="button primary" onClick={() => setNewCheck(true)}>
-            <Icon name="plus" /> Започни проверка
+            <Icon name="plus" /> {t('startCheck')}
           </button>
         </div>
       )}
 
       {currentMode === 'seats' && view.layout && (unseated.length > 0 || selected) && (
-        <section className={`unseated-bar${selected ? ' compact' : ''}`} aria-label="Без място">
+        <section className={`unseated-bar${selected ? ' compact' : ''}`} aria-label={t('unseated')}>
           {selected ? (
             <div className="picked-row">
               <p className="unseated-title">
-                Докосни свободно място за <strong>{passengers.find((p) => p.id === selected)?.full_name}</strong>
+                {t('tapSeatFor')} <strong>{passengers.find((p) => p.id === selected)?.full_name}</strong>
               </p>
-              <button type="button" className="button small-button cancel" onClick={() => setSelected(null)}>Откажи</button>
+              <button type="button" className="button small-button cancel" onClick={() => setSelected(null)}>{t('cancel')}</button>
             </div>
           ) : (
             <>
               <div className="search-row">
-                <label htmlFor="name-search" className="sr-only">Търси по име</label>
-                <input id="name-search" type="search" placeholder="Търси име" value={query}
+                <label htmlFor="name-search" className="sr-only">{t('searchLabel')}</label>
+                <input id="name-search" type="search" placeholder={t('searchPlaceholder')} value={query}
                   autoComplete="off" enterKeyHint="search" spellCheck={false}
                   onChange={(event) => setQuery(event.target.value)} />
-                <span className="count">{shown.length === unseated.length ? unseated.length : `${shown.length} от ${unseated.length}`}</span>
+                <span className="count">{shown.length === unseated.length ? unseated.length : t('nOfM', { n: shown.length, m: unseated.length })}</span>
               </div>
-              {shown.length === 0 && <p className="muted small">Няма човек без място с такова име.</p>}
+              {shown.length === 0 && <p className="muted small">{t('noMatch')}</p>}
             </>
           )}
           <div className={`name-chips${selected ? ' scroll' : ' all'}`}>
@@ -283,40 +284,40 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
       ) : (
         <div className="empty choose-plan">
           <Icon name="bus" size={34} />
-          <p className="empty-title">Кой автобус ще пътува?</p>
+          <p className="empty-title">{t('whichCoach')}</p>
           <p className="muted">
             {onChooseLayout
-              ? 'Избери схемата на автобуса, за да слагаш хората по места. Можеш да я смениш по всяко време.'
-              : 'Офисът още не е избрал схема. Можеш да отбелязваш от списъка отдолу.'}
+              ? t('choosePlanText')
+              : t('officeHasNoPlan')}
           </p>
           {onChooseLayout && (
             <button type="button" className="button primary" onClick={onChooseLayout}>
-              Избери схема
+              {t('choosePlan')}
             </button>
           )}
         </div>
       )}
 
       {currentMode === 'seats' && view.layout && unseated.length === 0 && (
-        <p className="all-seated"><Icon name="check" size={18} /> Всички са по местата си.</p>
+        <p className="all-seated"><Icon name="check" size={18} /> {t('allSeated')}</p>
       )}
 
       {currentMode === 'check' && check && (
         <section className="people">
           {absent.length > 0 && (
             <>
-              <h2 className="section-title">Липсват <span className="count danger">{absent.length}</span></h2>
+              <h2 className="section-title">{t('missing')} <span className="count danger">{absent.length}</span></h2>
               <PeopleList people={absent} marks={marks} who={api.who} onMark={setMark} />
             </>
           )}
-          <h2 className="section-title">Неотбелязани <span className="count">{unmarked.length}</span></h2>
+          <h2 className="section-title">{t('unmarked')} <span className="count">{unmarked.length}</span></h2>
           {unmarked.length === 0
-            ? <p className="muted">Всички са отбелязани.</p>
+            ? <p className="muted">{t('allMarked')}</p>
             : <PeopleList people={unmarked} marks={marks} who={api.who} onMark={setMark} />}
           {onDeleteCheck && (
             <button type="button" className="button ghost-danger small-button"
               onClick={() => onDeleteCheck(check, () => { setCheckId(null); load() })}>
-              <Icon name="trash" size={16} /> Изтрий „{check.label}“
+              <Icon name="trash" size={16} /> {t('deleteCheckButton', { label: check.label })}
             </button>
           )}
         </section>
@@ -325,16 +326,16 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
       <Sheet open={Boolean(person)} onClose={() => setPerson(null)} title={person?.full_name ?? ''}>
         {person && (
           <>
-            <p className="sheet-text">Място {person.seat}</p>
+            <p className="sheet-text">{t('seatN', { n: person.seat })}</p>
             <a className="button wide phone" href={`tel:${person.phone.replace(/\s/g, '')}`}>
               <Icon name="phone" /> {person.phone}
             </a>
-            <p className="muted small">Телефонът е на резервацията.</p>
+            <p className="muted small">{t('bookingPhone')}</p>
             <div className="sheet-actions">
-              <button type="button" className="button" onClick={() => removeFromSeat(person.id)}>Махни от мястото</button>
+              <button type="button" className="button" onClick={() => removeFromSeat(person.id)}>{t('removeFromSeat')}</button>
               <button type="button" className="button primary"
                 onClick={() => { setSelected(person.id); setPerson(null); setMode('seats') }}>
-                <Icon name="swap" /> Премести
+                <Icon name="swap" /> {t('move')}
               </button>
             </div>
           </>
@@ -348,13 +349,13 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
 
 // Says plainly whether everything is saved, waiting, or being sent
 function SyncStatus({ online, waiting, sending, savedAt }) {
-  const changes = waiting === 1 ? '1 промяна' : `${waiting} промени`
+  const changes = t('changes', { n: waiting })
   if (!online) {
     return (
       <p className="sync offline" role="status">
         <span className="sync-dot" aria-hidden="true" />
-        Без интернет{waiting > 0 ? ` · ${changes} чакат` : ''}
-        {savedAt && <span className="sync-note">данни от {clock(savedAt)}</span>}
+        {t('offline')}{waiting > 0 ? t('waiting', { changes }) : ''}
+        {savedAt && <span className="sync-note">{t('dataFrom', { time: clock(savedAt) })}</span>}
       </p>
     )
   }
@@ -362,7 +363,7 @@ function SyncStatus({ online, waiting, sending, savedAt }) {
     return (
       <p className="sync sending" role="status">
         <span className="sync-dot" aria-hidden="true" />
-        Изпраща се{waiting > 0 ? ` · ${changes}` : ''}…
+        {t('sending')}{waiting > 0 ? ` · ${changes}` : ''}…
       </p>
     )
   }
@@ -370,8 +371,8 @@ function SyncStatus({ online, waiting, sending, savedAt }) {
 }
 
 function refusedText(op, problem) {
-  const what = op.kind === 'seat' ? 'Мястото' : op.kind === 'check' ? 'Проверката' : 'Отметката'
-  return `${what} не беше записано: ${errorText(problem)}`
+  const what = t(op.kind === 'seat' ? 'whatSeat' : op.kind === 'check' ? 'whatCheck' : 'whatMark')
+  return t('refused', { what, why: errorText(problem) })
 }
 
 function PeopleList({ people, marks, who, onMark }) {
@@ -385,17 +386,17 @@ function PeopleList({ people, marks, who, onMark }) {
             <span className="person-name">
               {p.full_name}
               {mark && mark.marked_by !== who && (
-                <span className="by">{mark.marked_by === 'guide' ? 'гид' : 'офис'}</span>
+                <span className="by">{t(mark.marked_by === 'guide' ? 'byGuide' : 'byOffice')}</span>
               )}
             </span>
-            <a className="icon-button" href={`tel:${p.phone.replace(/\s/g, '')}`} aria-label={`Обади се на ${p.full_name}`}>
+            <a className="icon-button" href={`tel:${p.phone.replace(/\s/g, '')}`} aria-label={t('callPerson', { name: p.full_name })}>
               <Icon name="phone" size={18} />
             </a>
-            <button type="button" className="icon-button absent" aria-label={`${p.full_name} липсва`}
+            <button type="button" className="icon-button absent" aria-label={t('personMissing', { name: p.full_name })}
               aria-pressed={mark?.status === 'absent'} onClick={() => onMark(p.id, 'absent')}>
               <Icon name="x" size={18} />
             </button>
-            <button type="button" className="icon-button present" aria-label={`${p.full_name} се качи`}
+            <button type="button" className="icon-button present" aria-label={t('personBoarded', { name: p.full_name })}
               aria-pressed={mark?.status === 'present'} onClick={() => onMark(p.id, 'present')}>
               <Icon name="check" size={18} />
             </button>
@@ -406,7 +407,6 @@ function PeopleList({ people, marks, who, onMark }) {
   )
 }
 
-const QUICK = ['Тръгване', 'Почивка', 'Обяд', 'Хотел', 'Връщане']
 
 function NewCheckSheet({ open, count, onClose, onStart }) {
   const [label, setLabel] = useState('')
@@ -414,7 +414,7 @@ function NewCheckSheet({ open, count, onClose, onStart }) {
 
   useEffect(() => {
     if (open) {
-      setLabel(`Спирка ${count + 1}`)
+      setLabel(t('stopN', { n: count + 1 }))
       setError('')
     }
   }, [open, count])
@@ -423,29 +423,29 @@ function NewCheckSheet({ open, count, onClose, onStart }) {
     event.preventDefault()
     const text = label.trim()
     if (!text) {
-      setError('Напиши име на проверката.')
+      setError(t('checkNameRequired'))
       return
     }
     onStart(text.slice(0, 80))
   }
 
   return (
-    <Sheet open={open} onClose={onClose} title="Нова проверка">
+    <Sheet open={open} onClose={onClose} title={t('newCheck')}>
       <form onSubmit={submit}>
         <div className="quick-labels">
-          {QUICK.map((q) => (
+          {t('quickLabels').map((q) => (
             <button key={q} type="button" className={`chip-button${label === q ? ' active' : ''}`}
               onClick={() => { setLabel(q); setError('') }}>{q}</button>
           ))}
         </div>
-        <label htmlFor="check-label" className="field-label">Име</label>
+        <label htmlFor="check-label" className="field-label">{t('name')}</label>
         <input id="check-label" value={label} maxLength={80} enterKeyHint="go" autoComplete="off"
           aria-invalid={Boolean(error)} aria-describedby={error ? 'check-error' : undefined}
           onChange={(event) => { setLabel(event.target.value); setError('') }} />
         <p id="check-error" className="form-error">{error}</p>
         <div className="sheet-actions">
-          <button type="button" className="button" onClick={onClose}>Откажи</button>
-          <button type="submit" className="button primary">Започни</button>
+          <button type="button" className="button" onClick={onClose}>{t('cancel')}</button>
+          <button type="submit" className="button primary">{t('start')}</button>
         </div>
       </form>
     </Sheet>
@@ -457,7 +457,7 @@ export function BusHeader({ view, onBack, eyebrow }) {
     <>
       <header className="topbar">
         {onBack
-          ? <button type="button" className="icon-button" onClick={onBack} aria-label="Назад"><Icon name="back" /></button>
+          ? <button type="button" className="icon-button" onClick={onBack} aria-label={t('back')}><Icon name="back" /></button>
           : <span className="icon-button-space" />}
         <p className="eyebrow">{eyebrow}</p>
         <span className="icon-button-space" />

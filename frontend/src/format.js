@@ -1,4 +1,5 @@
 // Dates come from the Management System as "YYYY-MM-DD" text.
+import { locale, t } from './i18n.js'
 
 function parseDay(text) {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(text || '')
@@ -14,7 +15,7 @@ export function shortDate(text) {
 export function longDate(text) {
   const day = parseDay(text)
   if (!day) return text || ''
-  return new Intl.DateTimeFormat('bg-BG', { weekday: 'long', day: 'numeric', month: 'long' }).format(day)
+  return new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long' }).format(day)
 }
 
 export function daysAway(text) {
@@ -23,28 +24,28 @@ export function daysAway(text) {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   const days = Math.round((day - today) / 86400000)
-  if (days === 0) return 'днес'
-  if (days === 1) return 'утре'
-  if (days === -1) return 'вчера'
-  return days > 0 ? `след ${days} дни` : `преди ${-days} дни`
+  if (days === 0) return t('today')
+  if (days === 1) return t('tomorrow')
+  if (days === -1) return t('yesterday')
+  return days > 0 ? t('inDays', { n: days }) : t('daysAgo', { n: -days })
 }
 
 export function dateTime(value) {
   if (!value) return ''
-  return new Intl.DateTimeFormat('bg-BG', {
+  return new Intl.DateTimeFormat(locale(), {
     day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
   }).format(new Date(value))
 }
 
 export function clock(value) {
-  return new Intl.DateTimeFormat('bg-BG', { hour: '2-digit', minute: '2-digit' }).format(new Date(value))
+  return new Intl.DateTimeFormat(locale(), { hour: '2-digit', minute: '2-digit' }).format(new Date(value))
 }
 
 export function greeting() {
   const hour = new Date().getHours()
-  if (hour < 11) return 'Добро утро'
-  if (hour < 18) return 'Добър ден'
-  return 'Добър вечер'
+  if (hour < 11) return t('morning')
+  if (hour < 18) return t('day')
+  return t('evening')
 }
 
 export function initials(name) {
@@ -52,5 +53,5 @@ export function initials(name) {
 }
 
 export function people(count) {
-  return count === 1 ? '1 човек' : `${count} души`
+  return t('people', { n: count })
 }

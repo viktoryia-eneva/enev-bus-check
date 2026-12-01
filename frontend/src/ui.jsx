@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
+import { getLang, setLang, t } from './i18n.js'
 
 // ---- Bottom sheet (native modal <dialog>) ---------------------------------
 
@@ -117,6 +118,21 @@ export function Segmented({ value, options, onChange, label }) {
   )
 }
 
-export function Spinner({ label = 'Зарежда…' }) {
-  return <div className="spinner" role="status"><span className="sr-only">{label}</span></div>
+export function Spinner() {
+  return <div className="spinner" role="status"><span className="sr-only">{t('loading')}</span></div>
+}
+
+// БГ / EN: the phone remembers the choice
+export function LangSwitch({ compact = false }) {
+  const current = getLang()
+  return (
+    <div className={`lang-switch${compact ? ' compact' : ''}`} role="group" aria-label={t('language')}>
+      {[['bg', 'БГ'], ['en', 'EN']].map(([code, label]) => (
+        <button key={code} type="button" lang={code} aria-pressed={current === code}
+          onClick={() => setLang(code)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  )
 }

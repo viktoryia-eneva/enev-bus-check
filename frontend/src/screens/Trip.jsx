@@ -3,6 +3,7 @@ import { errorText, officeApi } from '../api.js'
 import { clock, dateTime, daysAway, longDate, people } from '../format.js'
 import Icon from '../Icon.jsx'
 import { back, go } from '../nav.js'
+import { planName, t } from '../i18n.js'
 import { Sheet, Spinner, useToast } from '../ui.jsx'
 import { LayoutPicker } from './OfficeBus.jsx'
 
@@ -24,7 +25,7 @@ export default function Trip({ tripId }) {
     setConfirmFinish(false)
     try {
       await officeApi.finishTrip(tripId)
-      toast('Екскурзията е приключена. Линковете на гидовете спряха.')
+      toast(t('finishedToast'))
       load()
     } catch (problem) {
       toast(errorText(problem), 'error')
@@ -34,7 +35,7 @@ export default function Trip({ tripId }) {
   async function reopen() {
     try {
       await officeApi.reopenTrip(tripId)
-      toast('Екскурзията е отворена отново.')
+      toast(t('reopenedToast'))
       load()
     } catch (problem) {
       toast(errorText(problem), 'error')
@@ -44,10 +45,10 @@ export default function Trip({ tripId }) {
   return (
     <section className="screen">
       <header className="topbar">
-        <button type="button" className="icon-button" onClick={() => back('/')} aria-label="Назад">
+        <button type="button" className="icon-button" onClick={() => back('/')} aria-label={t('back')}>
           <Icon name="back" />
         </button>
-        <p className="eyebrow">ЕКСКУРЗИЯ</p>
+        <p className="eyebrow">{t('tripEyebrow')}</p>
         <span className="icon-button-space" />
       </header>
 
@@ -56,7 +57,7 @@ export default function Trip({ tripId }) {
       {trip && (
         <>
           {trip.savedAt && (
-            <p className="sync offline" role="status"><span className="sync-dot" aria-hidden="true" />Без интернет<span className="sync-note">данни от {clock(trip.savedAt)}</span></p>
+            <p className="sync offline" role="status"><span className="sync-dot" aria-hidden="true" />{t('offline')}<span className="sync-note">{t('dataFrom', { time: clock(trip.savedAt) })}</span></p>
           )}
           <div className="trip-hero">
             <h1 className="display" style={{ viewTransitionName: 'trip-title' }}>{trip.destination}</h1>
@@ -65,13 +66,13 @@ export default function Trip({ tripId }) {
               {trip.departure_time && <> · {trip.departure_time}</>}
               <span className="muted"> · {daysAway(trip.departure_date)}</span>
             </p>
-            {trip.meeting_point && <p className="muted">Сборен пункт: {trip.meeting_point}</p>}
-            {trip.finished_at && <p className="chip chip-ink">Приключена {dateTime(trip.finished_at)}</p>}
+            {trip.meeting_point && <p className="muted">{t('meetingPoint', { place: trip.meeting_point })}</p>}
+            {trip.finished_at && <p className="chip chip-ink">{t('finishedAt', { when: dateTime(trip.finished_at) })}</p>}
           </div>
 
-          <h2 className="section-title">Автобуси</h2>
+          <h2 className="section-title">{t('coaches')}</h2>
           {trip.buses.length === 0 && (
-            <p className="muted">Тази екскурзия още няма автобуси в Management System.</p>
+            <p className="muted">{t('noCoaches')}</p>
           )}
           <ol className="bus-cards">
             {trip.buses.map((bus, index) => (
@@ -85,10 +86,10 @@ export default function Trip({ tripId }) {
 
           <div className="trip-actions">
             {trip.finished_at ? (
-              <button type="button" className="button" onClick={reopen}>Отвори отново</button>
+              <button type="button" className="button" onClick={reopen}>{t('reopen')}</button>
             ) : (
               <button type="button" className="button ghost-danger" onClick={() => setConfirmFinish(true)}>
-                <Icon name="flag" /> Приключи екскурзията
+                <Icon name="flag" /> {t('finishTrip')}
               </button>
             )}
           </div>
@@ -100,14 +101,13 @@ export default function Trip({ tripId }) {
 
           <GuideLinkSheet bus={linkBus} onClose={() => setLinkBus(null)} onChanged={load} />
 
-          <Sheet open={confirmFinish} onClose={() => setConfirmFinish(false)} title="Да приключа ли екскурзията?">
+          <Sheet open={confirmFinish} onClose={() => setConfirmFinish(false)} title={t('finishQuestion')}>
             <p className="sheet-text">
-              Екскурзията отива в „Минали“. Линковете на гидовете спират да работят.
-              Можеш да я отвориш отново по всяко време.
+              {t('finishText')}
             </p>
             <div className="sheet-actions">
-              <button type="button" className="button" autoFocus onClick={() => setConfirmFinish(false)}>Не</button>
-              <button type="button" className="button primary" onClick={finish}>Приключи</button>
+              <button type="button" className="button" autoFocus onClick={() => setConfirmFinish(false)}>{t('no')}</button>
+              <button type="button" className="button primary" onClick={finish}>{t('finish')}</button>
             </div>
           </Sheet>
         </>
@@ -124,24 +124,24 @@ function BusCard({ bus, finished, onOpen, onLink }) {
         <span className="bus-card-head">
           <span className="bus-card-name">{bus.name}</span>
           {bus.layout_name
-            ? <span className="eyebrow">{bus.layout_name}</span>
-            : <span className="chip chip-gold">Избери схема</span>}
+            ? <span className="eyebrow">{planName({ name: bus.layout_name, seat_count: bus.layout_seat_count }).full}</span>
+            : <span className="chip chip-gold">{t('choosePlan')}</span>}
         </span>
         <span className="bus-card-count">
           <span className="big-number">{bus.seated_count}</span>
-          <span className="muted">/ {people(bus.passenger_count)} настанени</span>
+          <span className="muted">{t('seatedOf', { people: people(bus.passenger_count) })}</span>
         </span>
         <span className="progress" aria-hidden="true">
           <span style={{ transform: `scaleX(${seatedShare})` }} />
         </span>
-        <span className="bus-card-go">{bus.layout_id ? 'Отвори автобуса' : 'Избери схема и влез'} <Icon name="next" size={16} /></span>
+        <span className="bus-card-go">{t(bus.layout_id ? 'openCoach' : 'choosePlanAndOpen')} <Icon name="next" size={16} /></span>
       </button>
       {!finished && (
         <button type="button" className="bus-card-link" onClick={onLink}>
           <Icon name="link" size={18} />
           {bus.guide_link_expires_at
-            ? <span>Линкът за гида работи до {dateTime(bus.guide_link_expires_at)}</span>
-            : <span>Изпрати линк на гида</span>}
+            ? <span>{t('guideLinkUntil', { when: dateTime(bus.guide_link_expires_at) })}</span>
+            : <span>{t('sendGuideLink')}</span>}
         </button>
       )}
     </article>
@@ -171,7 +171,7 @@ function GuideLinkSheet({ bus, onClose, onChanged }) {
     setBusy(true)
     try {
       await officeApi.revokeGuideLink(bus.id)
-      toast('Линкът спря да работи.')
+      toast(t('linkStopped'))
       onChanged()
       onClose()
     } catch (problem) {
@@ -181,7 +181,7 @@ function GuideLinkSheet({ bus, onClose, onChanged }) {
   }
 
   async function share() {
-    const text = `Линк за ${bus.name}: ${link.url}`
+    const text = t('linkShareText', { bus: bus.name, url: link.url })
     if (navigator.share) {
       try {
         await navigator.share({ title: 'ENEV Bus Check', text, url: link.url })
@@ -189,44 +189,43 @@ function GuideLinkSheet({ bus, onClose, onChanged }) {
       return
     }
     await navigator.clipboard.writeText(link.url)
-    toast('Линкът е копиран.')
+    toast(t('linkCopied'))
   }
 
   async function copy() {
     await navigator.clipboard.writeText(link.url)
-    toast('Линкът е копиран.')
+    toast(t('linkCopied'))
   }
 
   const active = Boolean(bus?.guide_link_expires_at)
 
   return (
-    <Sheet open={Boolean(bus)} onClose={onClose} title={bus ? `Линк за гида · ${bus.name}` : ''}>
+    <Sheet open={Boolean(bus)} onClose={onClose} title={bus ? t('linkTitle', { bus: bus.name }) : ''}>
       {!link && (
         <>
           <p className="sheet-text">
-            Гидът вижда само този автобус: имената, местата и телефоните.
-            Може да слага хора по места и да отбелязва кой се е качил. Ти го виждаш веднага.
+            {t('linkText1')}
           </p>
           <p className="sheet-text muted">
-            Линкът спира сам, когато приключиш екскурзията или 5 дни след тръгването.
-            {active && ' Нов линк спира стария.'}
+            {t('linkText2')}
+            {active && t('linkReplaces')}
           </p>
           <div className="sheet-actions">
-            {active && <button type="button" className="button ghost-danger" disabled={busy} onClick={revoke}>Спри линка</button>}
+            {active && <button type="button" className="button ghost-danger" disabled={busy} onClick={revoke}>{t('stopLink')}</button>}
             <button type="button" className="button primary" disabled={busy} onClick={create}>
-              {active ? 'Нов линк' : 'Създай линк'}
+              {t(active ? 'newLink' : 'createLink')}
             </button>
           </div>
         </>
       )}
       {link && (
         <>
-          <p className="sheet-text">Изпрати го на гида сега. После не може да се види отново, само да се направи нов.</p>
+          <p className="sheet-text">{t('linkSendNow')}</p>
           <p className="link-box">{link.url}</p>
-          <p className="muted small">Работи до {dateTime(link.expires_at)}</p>
+          <p className="muted small">{t('worksUntil', { when: dateTime(link.expires_at) })}</p>
           <div className="sheet-actions">
-            <button type="button" className="button" onClick={copy}><Icon name="copy" /> Копирай</button>
-            <button type="button" className="button primary" onClick={share}><Icon name="share" /> Изпрати</button>
+            <button type="button" className="button" onClick={copy}><Icon name="copy" /> {t('copy')}</button>
+            <button type="button" className="button primary" onClick={share}><Icon name="share" /> {t('send')}</button>
           </div>
         </>
       )}

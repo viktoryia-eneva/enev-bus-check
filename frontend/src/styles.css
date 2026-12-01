@@ -471,6 +471,20 @@ input[aria-invalid='true'] { border-color: var(--danger); }
 .mini-plan .dot.door { background: var(--teal); }
 .mini-plan .dot.none { background: transparent; }
 
+/* ---- language switch ---------------------------------------------------- */
+
+.lang-switch {
+  display: inline-flex; gap: 2px; padding: 3px; border-radius: 99px;
+  background: var(--paper-deep); width: fit-content; margin-top: 28px;
+}
+.lang-switch.compact { margin: 0 0 0 auto; }
+.lang-switch button {
+  border: none; background: none; border-radius: 99px; min-width: 40px; min-height: 30px;
+  font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--muted);
+  transition: background-color 0.25s, color 0.25s;
+}
+.lang-switch button[aria-pressed='true'] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgb(11 60 71 / 0.12); }
+
 /* ---- offline / sending ---------------------------------------------------- */
 
 .sync {
