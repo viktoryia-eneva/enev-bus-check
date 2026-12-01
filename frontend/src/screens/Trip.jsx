@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { errorText, officeApi } from '../api.js'
-import { dateTime, daysAway, longDate, people } from '../format.js'
+import { clock, dateTime, daysAway, longDate, people } from '../format.js'
 import Icon from '../Icon.jsx'
 import { back, go } from '../nav.js'
 import { Sheet, Spinner, useToast } from '../ui.jsx'
@@ -55,6 +55,9 @@ export default function Trip({ tripId }) {
       {!trip && !error && <Spinner />}
       {trip && (
         <>
+          {trip.savedAt && (
+            <p className="sync offline" role="status"><span className="sync-dot" aria-hidden="true" />Без интернет<span className="sync-note">данни от {clock(trip.savedAt)}</span></p>
+          )}
           <div className="trip-hero">
             <h1 className="display" style={{ viewTransitionName: 'trip-title' }}>{trip.destination}</h1>
             <p className="trip-when">

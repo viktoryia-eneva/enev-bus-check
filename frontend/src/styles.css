@@ -471,6 +471,21 @@ input[aria-invalid='true'] { border-color: var(--danger); }
 .mini-plan .dot.door { background: var(--teal); }
 .mini-plan .dot.none { background: transparent; }
 
+/* ---- offline / sending ---------------------------------------------------- */
+
+.sync {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; width: fit-content;
+  font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 99px; margin: -6px 0 14px;
+}
+.sync.offline { background: var(--gold-soft); color: var(--gold-ink); }
+.sync.sending { background: var(--teal-soft); color: var(--teal-deep); }
+.sync-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.sync.sending .sync-dot {
+  @media (prefers-reduced-motion: no-preference) { animation: breathe-dot 1s ease-in-out infinite; }
+}
+@keyframes breathe-dot { 50% { opacity: 0.3; } }
+.sync-note { font-weight: 500; opacity: 0.8; }
+
 /* ---- toast ------------------------------------------------------------- */
 
 .toast-region {

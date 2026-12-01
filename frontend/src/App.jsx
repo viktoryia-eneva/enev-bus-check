@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { session } from './api.js'
+import { busApi, session } from './api.js'
+import { outbox } from './offline.js'
 import { usePath } from './nav.js'
 import { ToastProvider } from './ui.jsx'
 import Login from './screens/Login.jsx'
@@ -11,6 +12,20 @@ import Guide from './screens/Guide.jsx'
 function OfficeApp() {
   const path = usePath()
   const [loggedIn, setLoggedIn] = useState(Boolean(session.token()))
+
+  // Changes waiting in the outbox are sent from any screen, not only the bus
+  useEffect(() => {
+    if (!loggedIn) return
+    const send = busApi(0).send
+    const flush = () => outbox('office').flush(send)
+    flush()
+    const timer = setInterval(flush, 15000)
+    window.addEventListener('online', flush)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('online', flush)
+    }
+  }, [loggedIn])
 
   useEffect(() => {
     const onLogout = () => setLoggedIn(false)

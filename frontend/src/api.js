@@ -1,6 +1,8 @@
 // Talks to the ENEV Bus Check API. The office uses a login token; a guide
 // uses the secret from the link. Nothing else is stored on the phone.
 
+import { forget, recall, remember } from './offline.js'
+
 const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:8002').replace(/\/$/, '')
 const TOKEN_KEY = 'bc_token'
 
@@ -43,8 +45,25 @@ export async function login(password) {
   session.save(data.access_token)
 }
 
+// GET answers are remembered, so with no signal the last ones are shown
+async function remembered(key, load) {
+  try {
+    const data = await load()
+    remember(key, data)
+    return data
+  } catch (error) {
+    const saved = error.status === 0 && recall(key)
+    if (saved) {
+      return Array.isArray(saved.data)
+        ? Object.assign([...saved.data], { savedAt: saved.at })
+        : { ...saved.data, savedAt: saved.at }
+    }
+    throw error
+  }
+}
+
 function office(path, options = {}) {
-  return request(path, {
+  const send = () => request(path, {
     ...options,
     headers: { Authorization: `Bearer ${session.token()}` },
   }).catch((error) => {
@@ -54,6 +73,13 @@ function office(path, options = {}) {
     }
     throw error
   })
+  return options.method ? send() : remembered(`office:${path}`, send)
+}
+
+export function logout() {
+  session.clear()
+  forget('office')
+  window.dispatchEvent(new Event('bc:logout'))
 }
 
 export const officeApi = {
@@ -70,19 +96,24 @@ export const officeApi = {
   deleteCheck: (checkId) => office(`/checks/${checkId}`, { method: 'DELETE' }),
 }
 
-// The bus screen works the same for the office and the guide
+// The bus screen works the same for the office and the guide. Changes are
+// described as plain objects ("ops") so they can wait in the outbox.
 export function busApi(busId) {
   return {
     who: 'office',
+    key: 'office',
     load: () => office(`/buses/${busId}`),
-    setSeat: (pid, seat) =>
-      office(`/buses/${busId}/seats/${pid}`, { method: 'PUT', body: { seat_number: seat } }),
-    createCheck: (check) => office(`/buses/${busId}/checks`, { method: 'POST', body: check }),
-    mark: (checkId, pid, status) =>
-      office(`/checks/${checkId}/marks/${pid}`, {
-        method: 'PUT',
-        body: { status, marked_at: new Date().toISOString() },
-      }),
+    send: (op) => {
+      if (op.kind === 'seat') {
+        return office(`/buses/${op.busId}/seats/${op.pid}`, { method: 'PUT', body: { seat_number: op.seat } })
+      }
+      if (op.kind === 'check') {
+        return office(`/buses/${op.busId}/checks`, { method: 'POST', body: { id: op.id, label: op.label, started_at: op.queued_at } })
+      }
+      return office(`/checks/${op.checkId}/marks/${op.pid}`, {
+        method: 'PUT', body: { status: op.status, marked_at: op.marked_at },
+      })
+    },
   }
 }
 
@@ -93,15 +124,20 @@ export function guideApi(token) {
   const guide = (path, options = {}) => request(path, { ...options, headers })
   return {
     who: 'guide',
-    load: () => guide('/guide/bus'),
-    setSeat: (pid, seat) =>
-      guide(`/guide/seats/${pid}`, { method: 'PUT', body: { seat_number: seat } }),
-    createCheck: (check) => guide('/guide/checks', { method: 'POST', body: check }),
-    mark: (checkId, pid, status) =>
-      guide(`/guide/checks/${checkId}/marks/${pid}`, {
-        method: 'PUT',
-        body: { status, marked_at: new Date().toISOString() },
-      }),
+    key: 'guide',
+    load: () => remembered('guide:bus', () => guide('/guide/bus')),
+    send: (op) => {
+      if (op.kind === 'seat') {
+        return guide(`/guide/seats/${op.pid}`, { method: 'PUT', body: { seat_number: op.seat } })
+      }
+      if (op.kind === 'check') {
+        return guide('/guide/checks', { method: 'POST', body: { id: op.id, label: op.label, started_at: op.queued_at } })
+      }
+      return guide(`/guide/checks/${op.checkId}/marks/${op.pid}`, {
+        method: 'PUT', body: { status: op.status, marked_at: op.marked_at },
+      })
+    },
+    forget: () => forget('guide'),
   }
 }
 

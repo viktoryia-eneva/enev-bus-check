@@ -48,6 +48,7 @@ Cream paper (`#f6f2ea`), deep teal (`#0b3c47`, `#0e6f7a`) and gold (`#c9a046`), 
 - Seats are remembered per bus for the whole trip; a check (stop) records present/absent per passenger.
 - A passenger is shown on a bus only while their booking is active and its `bus_id` is that bus; a stale seat from an earlier bus is ignored.
 - Ids of checks are UUIDs so the phone can create them offline.
+- Offline: every bus change goes through the outbox (`frontend/src/offline.js`) and is sent in order; checks and marks carry the phone's time (`started_at`, `marked_at`), clamped by `phone_time()` on the server. The last API answers are kept in localStorage and wiped on logout or a dead guide link. `public/sw.js` keeps only the app's own files, never API data.
 - Buses and who rides in which bus come from the Management System only. This app picks a seat plan (`bus_layouts`) per bus, often at the last minute, and the plan can be changed.
 - Guide links: one per bus, the secret token is never stored (only its SHA-256), the guide sees only that bus (names, seats, booking phone) and may mark present/absent (`marked_by = 'guide'`). A link dies when the trip is finished, 5 days after departure at the latest, or when revoked. Every guide request checks all three.
 - Timestamps are `timestamptz`.

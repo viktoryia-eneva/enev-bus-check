@@ -1,9 +1,12 @@
 // The bus screen, shared by the office and the guide: the seat map, putting
 // people on seats, and the checks at every stop. It refreshes every few
 // seconds, so the office sees the guide's marks live and the other way round.
+// Every change goes through the outbox (offline.js), so it also works with
+// no signal and is sent when the phone is online again.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { errorText } from './api.js'
+import { outbox, useOnline, useOutbox, withPending } from './offline.js'
 import { clock, initials, longDate } from './format.js'
 import Icon from './Icon.jsx'
 import { withTransition } from './nav.js'
@@ -23,42 +26,55 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
   const [checkId, setCheckId] = useState(null)
   const [person, setPerson] = useState(null)
   const [newCheck, setNewCheck] = useState(false)
-  const pending = useRef(0)
+  const [savedAt, setSavedAt] = useState(null)
   const toast = useToast()
+  const box = useMemo(() => outbox(api.key), [api.key])
+  const queue = useOutbox(box)
+  const online = useOnline()
+  const busy = useRef(false)
 
   const load = useCallback(async () => {
     try {
       const data = await api.load()
-      if (pending.current === 0) setView(data)
+      setView(withPending(data, box.ops, data.bus.id))
+      setSavedAt(data.savedAt ?? null)
       onView?.(data)
       setError('')
     } catch (problem) {
       if (problem.status === 401 && onDeadLink) onDeadLink()
       else setError(errorText(problem))
     }
-  }, [api, onDeadLink, onView])
+  }, [api, box, onDeadLink, onView])
+
+  // Send what is waiting, then show the server's view of it
+  const sync = useCallback(async () => {
+    if (busy.current) return
+    busy.current = true
+    try {
+      await box.flush(api.send, (op, problem) => toast(refusedText(op, problem), 'error'))
+      await load()
+    } finally {
+      busy.current = false
+    }
+  }, [api, box, load, toast])
 
   useEffect(() => {
-    load()
+    sync()
     const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') load()
+      if (document.visibilityState === 'visible') sync()
     }, REFRESH_MS)
-    return () => clearInterval(timer)
-  }, [load])
-
-  // Run a change on the server; the screen already shows it
-  async function save(action, undo) {
-    pending.current++
-    try {
-      await action()
-    } catch (problem) {
-      if (undo) setView(undo)
-      toast(errorText(problem), 'error')
-      if (problem.status === 401 && onDeadLink) onDeadLink()
-    } finally {
-      pending.current--
+    window.addEventListener('online', sync)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('online', sync)
     }
-    if (pending.current === 0) load()
+  }, [sync])
+
+  // The screen shows a change at once; the outbox sends it
+  function change(op, nextView) {
+    setView(nextView)
+    box.add({ ...op, who: api.who, busId: view.bus.id })
+    sync()
   }
 
   const passengers = useMemo(() => view?.passengers ?? [], [view])
@@ -88,14 +104,13 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
   // ---- seats --------------------------------------------------------------
 
   function placeOnSeat(pid, seatNumber) {
-    const before = view
     const after = {
       ...view,
       passengers: passengers.map((p) => (p.id === pid ? { ...p, seat: seatNumber } : p)),
     }
     flushSync(() => setMoving(pid))
     const transition = withTransition(() => {
-      setView(after)
+      change({ kind: 'seat', pid, seat: seatNumber }, after)
       setSelected(null)
       setQuery('')
     })
@@ -103,43 +118,38 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
     if (transition) transition.finished.finally(done)
     else done()
     if (navigator.vibrate) navigator.vibrate(12)
-    save(() => api.setSeat(pid, seatNumber), before)
   }
 
   function removeFromSeat(pid) {
-    const before = view
     setPerson(null)
-    withTransition(() => setView({
+    withTransition(() => change({ kind: 'seat', pid, seat: null }, {
       ...view,
       passengers: passengers.map((p) => (p.id === pid ? { ...p, seat: null } : p)),
     }))
-    save(() => api.setSeat(pid, null), before)
   }
 
   // ---- checks -------------------------------------------------------------
 
   function setMark(pid, status) {
     if (!check) return
-    const before = view
+    const markedAt = new Date().toISOString()
     const updated = {
       ...check,
-      marks: { ...check.marks, [pid]: { status, marked_by: api.who, marked_at: new Date().toISOString() } },
+      marks: { ...check.marks, [pid]: { status, marked_by: api.who, marked_at: markedAt } },
     }
-    setView({ ...view, checks: checks.map((c) => (c.id === check.id ? updated : c)) })
+    change({ kind: 'mark', checkId: check.id, pid, status, marked_at: markedAt },
+      { ...view, checks: checks.map((c) => (c.id === check.id ? updated : c)) })
     if (navigator.vibrate) navigator.vibrate(status === 'present' ? 10 : [10, 40, 10])
-    save(() => api.mark(check.id, pid, status), before)
   }
 
   function startCheck(label) {
     const made = { id: crypto.randomUUID(), label, started_at: new Date().toISOString(), made_by: api.who, marks: {} }
-    const before = view
     setNewCheck(false)
     withTransition(() => {
-      setView({ ...view, checks: [made, ...checks] })
+      change({ kind: 'check', id: made.id, label }, { ...view, checks: [made, ...checks] })
       setCheckId(made.id)
       setMode('check')
     })
-    save(() => api.createCheck({ id: made.id, label }), before)
   }
 
   // ---- seat look and taps -------------------------------------------------
@@ -182,6 +192,8 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
   return (
     <section className="screen bus-screen">
       {header(view)}
+
+      <SyncStatus online={online && !savedAt} waiting={queue.count} sending={queue.sending} savedAt={savedAt} />
 
       <Segmented label="Режим" value={currentMode}
         onChange={(value) => withTransition(() => { setMode(value); setSelected(null) })}
@@ -332,6 +344,34 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
       <NewCheckSheet open={newCheck} count={checks.length} onClose={() => setNewCheck(false)} onStart={startCheck} />
     </section>
   )
+}
+
+// Says plainly whether everything is saved, waiting, or being sent
+function SyncStatus({ online, waiting, sending, savedAt }) {
+  const changes = waiting === 1 ? '1 промяна' : `${waiting} промени`
+  if (!online) {
+    return (
+      <p className="sync offline" role="status">
+        <span className="sync-dot" aria-hidden="true" />
+        Без интернет{waiting > 0 ? ` · ${changes} чакат` : ''}
+        {savedAt && <span className="sync-note">данни от {clock(savedAt)}</span>}
+      </p>
+    )
+  }
+  if (waiting > 0 || sending) {
+    return (
+      <p className="sync sending" role="status">
+        <span className="sync-dot" aria-hidden="true" />
+        Изпраща се{waiting > 0 ? ` · ${changes}` : ''}…
+      </p>
+    )
+  }
+  return null
+}
+
+function refusedText(op, problem) {
+  const what = op.kind === 'seat' ? 'Мястото' : op.kind === 'check' ? 'Проверката' : 'Отметката'
+  return `${what} не беше записано: ${errorText(problem)}`
 }
 
 function PeopleList({ people, marks, who, onMark }) {

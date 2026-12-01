@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { errorText, officeApi, session } from '../api.js'
-import { daysAway, greeting, shortDate } from '../format.js'
+import { errorText, logout, officeApi } from '../api.js'
+import { clock, daysAway, greeting, shortDate } from '../format.js'
 import Icon from '../Icon.jsx'
 import { go, withTransition } from '../nav.js'
 import { Segmented, Spinner } from '../ui.jsx'
@@ -27,11 +27,6 @@ export default function Trips() {
     withTransition(() => setTab(value), value === 'past' ? 'forward' : 'backward')
   }
 
-  function logout() {
-    session.clear()
-    window.dispatchEvent(new Event('bc:logout'))
-  }
-
   return (
     <section className="screen">
       <header className="topbar">
@@ -47,6 +42,9 @@ export default function Trips() {
         { value: 'past', label: 'Минали' },
       ]} />
 
+      {trips?.savedAt && (
+        <p className="sync offline" role="status"><span className="sync-dot" aria-hidden="true" />Без интернет<span className="sync-note">данни от {clock(trips.savedAt)}</span></p>
+      )}
       {error && <p className="form-error">{error}</p>}
       {!trips && !error && <Spinner />}
       {trips && trips.length === 0 && (

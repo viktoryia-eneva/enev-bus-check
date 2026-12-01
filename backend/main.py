@@ -98,6 +98,8 @@ class SeatIn(BaseModel):
 class CheckIn(BaseModel):
     id: UUID
     label: str = Field(min_length=1, max_length=80)
+    # When the check was started on the phone; it may reach us much later
+    started_at: datetime | None = None
 
     @field_validator("label")
     @classmethod
@@ -344,16 +346,27 @@ def set_seat(bus_id: int, passenger_id: int, seat_number: int | None) -> dict:
     return {"seat": seat_number}
 
 
+def phone_time(value: datetime | None) -> datetime:
+    """A time sent by a phone, which may be offline for hours. Without a
+    time zone it is taken as UTC, and a clock running ahead never wins."""
+    now = datetime.now(timezone.utc)
+    if value is None:
+        return now
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return min(value, now)
+
+
 def create_check(bus_id: int, check: CheckIn, made_by: str) -> dict:
     with get_connection() as connection:
         bus_info(connection, bus_id)
         connection.execute(
             f"""
-            INSERT INTO {APP}.checks (id, bus_id, label, made_by)
-            VALUES (%s, %s, %s, %s)
+            INSERT INTO {APP}.checks (id, bus_id, label, made_by, started_at)
+            VALUES (%s, %s, %s, %s, %s)
             ON CONFLICT (id) DO NOTHING
             """,
-            (check.id, bus_id, check.label, made_by),
+            (check.id, bus_id, check.label, made_by, phone_time(check.started_at)),
         )
         saved = connection.execute(
             f"SELECT id, bus_id, label, started_at, made_by FROM {APP}.checks WHERE id = %s",
@@ -375,11 +388,7 @@ def check_bus(connection, check_id: UUID) -> int:
 
 def save_mark(check_id: UUID, passenger_id: int, mark: MarkIn, marked_by: str,
               only_bus: int | None = None) -> dict:
-    now = datetime.now(timezone.utc)
-    marked_at = mark.marked_at or now
-    if marked_at.tzinfo is None:
-        marked_at = marked_at.replace(tzinfo=timezone.utc)
-    marked_at = min(marked_at, now)  # a phone clock ahead never wins
+    marked_at = phone_time(mark.marked_at)
 
     with get_connection() as connection:
         bus_id = check_bus(connection, check_id)

@@ -201,6 +201,18 @@ def test_checks_and_marks_work_offline_and_keep_the_newest_mark(client, office):
     assert client.get("/buses/1", headers=office).json()["checks"] == []
 
 
+def test_a_check_keeps_the_time_it_was_started_on_the_phone(client, office):
+    now = datetime.now(timezone.utc)
+    offline = {"id": str(uuid.uuid4()), "label": "Stop Edirne",
+               "started_at": (now - timedelta(hours=2)).isoformat()}
+    ahead = {"id": str(uuid.uuid4()), "label": "Clock ahead",
+             "started_at": (now + timedelta(days=1)).isoformat()}
+    made = client.post("/buses/1/checks", headers=office, json=offline).json()
+    assert abs(datetime.fromisoformat(made["started_at"]) - (now - timedelta(hours=2))) < timedelta(seconds=1)
+    made = client.post("/buses/1/checks", headers=office, json=ahead).json()
+    assert datetime.fromisoformat(made["started_at"]) <= datetime.now(timezone.utc)
+
+
 # --- guide links -----------------------------------------------------------
 
 def test_guide_sees_only_the_bus_of_the_link(client, office):

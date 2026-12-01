@@ -16,7 +16,11 @@ export default function Guide() {
   const token = useMemo(guideToken, [])
   const api = useMemo(() => guideApi(token), [token])
   const [dead, setDead] = useState(!token)
-  const onDeadLink = useCallback(() => setDead(true), [])
+  // A dead link also wipes the names and phones kept on this phone
+  const onDeadLink = useCallback(() => {
+    api.forget()
+    setDead(true)
+  }, [api])
 
   if (dead) {
     return (

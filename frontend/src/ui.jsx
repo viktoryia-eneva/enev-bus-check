@@ -48,7 +48,10 @@ export function Sheet({ open, onClose, title, children }) {
       onClose()
     }
     const onClick = (event) => {
-      // A tap on the dimmed backdrop (outside the sheet) closes it
+      // A tap on the dimmed backdrop (outside the sheet) closes it. Only
+      // the dialog itself is the target there; a button pressed with the
+      // keyboard reports no position and must not count as outside.
+      if (event.target !== dialog) return
       const box = dialog.getBoundingClientRect()
       const outside = event.clientY < box.top || event.clientY > box.bottom ||
         event.clientX < box.left || event.clientX > box.right
