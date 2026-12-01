@@ -10,6 +10,46 @@ MAX_WIDTH = 7
 CELL_KINDS = {"aisle", "door", "driver", "guide", "wc", "stairs", "empty"}
 
 
+def coach_plan(right_front: int, right_back: int, left: int, back_row: int) -> dict:
+    """A 2+2 coach with a middle door on the right, numbered row by row.
+
+    The coach company describes a coach as: rows on the right before the
+    middle door, rows on the right after it, rows on the left, and the seats
+    of the back row (4, or 5 when the aisle has a seat too). The door takes
+    the place of one row on the right, so left = right_front + 1 + right_back.
+    """
+    if left != right_front + 1 + right_back:
+        raise ValueError("The left side must have one row more than the right side.")
+    if back_row not in (4, 5):
+        raise ValueError("The back row has 4 or 5 seats.")
+
+    rows = [["driver", "empty", "aisle", "empty", "guide"]]
+    seat = 1
+    for row in range(left):
+        if row == right_front:
+            rows.append([seat, seat + 1, "aisle", "door", "door"])
+            seat += 2
+        else:
+            rows.append([seat, seat + 1, "aisle", seat + 2, seat + 3])
+            seat += 4
+    if back_row == 5:
+        rows.append([seat, seat + 1, seat + 2, seat + 3, seat + 4])
+    else:
+        rows.append([seat, seat + 1, "aisle", seat + 2, seat + 3])
+    return {"rows": rows}
+
+
+# The company's coaches, as described by the owner's family (2026-12).
+# name: (right before the middle door, right after it, left, back row)
+COACHES = {
+    "6320": (6, 6, 13, 4),
+    "M2726": (6, 5, 12, 5),
+    "CB0839": (6, 6, 13, 5),
+    "M5363": (6, 6, 13, 5),
+    "CB3869": (7, 5, 13, 5),
+}
+
+
 def seat_numbers(plan: dict) -> list[int]:
     return [
         cell

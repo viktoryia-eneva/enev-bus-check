@@ -1,0 +1,38 @@
+import { useEffect, useState } from 'react'
+import { session } from './api.js'
+import { usePath } from './nav.js'
+import { ToastProvider } from './ui.jsx'
+import Login from './screens/Login.jsx'
+import Trips from './screens/Trips.jsx'
+import Trip from './screens/Trip.jsx'
+import OfficeBus from './screens/OfficeBus.jsx'
+import Guide from './screens/Guide.jsx'
+
+function OfficeApp() {
+  const path = usePath()
+  const [loggedIn, setLoggedIn] = useState(Boolean(session.token()))
+
+  useEffect(() => {
+    const onLogout = () => setLoggedIn(false)
+    window.addEventListener('bc:logout', onLogout)
+    return () => window.removeEventListener('bc:logout', onLogout)
+  }, [])
+
+  if (!loggedIn) return <Login onDone={() => setLoggedIn(true)} />
+
+  const trip = /^\/trip\/(\d+)$/.exec(path)
+  if (trip) return <Trip key={trip[1]} tripId={Number(trip[1])} />
+  const bus = /^\/bus\/(\d+)$/.exec(path)
+  if (bus) return <OfficeBus key={bus[1]} busId={Number(bus[1])} />
+  return <Trips />
+}
+
+export default function App() {
+  // A guide link opens only the guide screen, never the office app
+  const isGuide = location.pathname === '/g'
+  return (
+    <ToastProvider>
+      <main className="app">{isGuide ? <Guide /> : <OfficeApp />}</main>
+    </ToastProvider>
+  )
+}

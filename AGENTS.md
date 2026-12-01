@@ -29,12 +29,19 @@ It is a separate project from the Enev Group Management System, but reads the sa
 | `backend/setup_db.py` | One-off setup of a database (test first, then real) |
 | `backend/config.py` | Reads settings from the environment or `local-secrets.txt` |
 | `backend/tests/` | Tests, run against the TEST Supabase project only |
+| `backend/seed_layouts.py` | Adds the company's coach plans (`layouts.COACHES`) to a database |
+| `backend/demo_db.py`, `run_demo.py` | Demo data (made-up people, `buscheck_demo*` schemas on TEST) and the API on it, for building the app |
+| `frontend/` | The phone app (React + Vite). `src/BusScreen.jsx` is the bus screen shared by office and guide; `src/styles.css` holds the whole look |
 | `backend/local-secrets.txt` | Database addresses and passwords – git-ignored, never read aloud or commit |
 
 ## Commands
 - Tests: `cd backend; .venv\Scripts\python -m pytest -q tests` (once: `.venv\Scripts\python -m pip install -r requirements-dev.txt`). They need `BUS_CHECK_TEST_ADMIN_URL` (TEST project, postgres user) and only touch the `buscheck_pytest*` schemas and the `bus_check_pytest` role.
 - Run the API locally: `cd backend; .venv\Scripts\python -m uvicorn main:app --port 8002` (docs only with `BUS_CHECK_ENABLE_DOCS=1`; never on Render). Needs `BUS_CHECK_DATABASE_URL`, `BUS_CHECK_PASSWORD_HASH`, `BUS_CHECK_SECRET_KEY`, `BUS_CHECK_FRONTEND_URL`.
 - Set up a database: `cd backend; .venv\Scripts\python setup_db.py [--dry-run]`.
+- Demo for building the app: `cd backend; .venv\Scripts\python demo_db.py` (once, or to reset), then `.venv\Scripts\python run_demo.py` (API on 8002) and `cd frontend; npm run dev` (app on 5174; 5173 is the Management System). The demo password is `BUS_CHECK_DEMO_PASSWORD` in `local-secrets.txt`.
+
+## Look of the app
+Warm paper (`#f6f2ea`), ink blue (`#1b2a40`), terracotta (`#c2552d`). Lora for headings, Manrope for text, JetBrains Mono for small labels, all self-hosted (no Google requests). Trips are boarding-ticket cards; words are the coach's ("качени", "тръгване", "сборен пункт"). Movement: view transitions between screens, the name flies onto its seat, seats rise in one after another. Every animation respects reduced motion.
 - `requirements.txt` pins exact versions.
 
 ## Project rules
@@ -56,5 +63,7 @@ It is a separate project from the Enev Group Management System, but reads the sa
 **Security and privacy.**
 - The shared database holds client names, phones and EGN numbers. Never paste them into external services, logs or commits.
 - Never commit secrets. Never send project data to unknown or "free" AI APIs.
+
+**Explaining the project.** Build first, explain the whole later. When a build step is finished, say so plainly ("✅ Стъпка X е готова") and explain it in 5–6 plain sentences: what, why, and how it fits the whole. No exercises, no terminal homework, no small isolated pieces. Add the same short entry to `docs/RESHENIYA.md` (the decisions log). Interview preparation (one project at a time, big picture first, then mock interviews in English) happens after all projects are built.
 
 **Workflow.** Plan before large changes. Ask before deleting data, changing the schema of the real database or pushing. Run the tests before saying a change is done.
