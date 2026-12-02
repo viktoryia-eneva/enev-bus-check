@@ -19,6 +19,8 @@
   --danger: #b3261e;
   --danger-soft: #fbe6e3;
   --ok: #2f6b4f;
+  --ok-bright: #2e8b57;
+  --ok-soft: #e3f2e8;
 
   --serif: 'Lora Variable', 'Iowan Old Style', Georgia, serif;
   --sans: 'Manrope Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -54,9 +56,11 @@ ol, ul { list-style: none; margin: 0; padding: 0; }
 
 /* ---- screens and moving between them ------------------------------------ */
 
+/* A phone column; on a computer or tablet the screens use the width */
 .app { max-width: 520px; margin: 0 auto; }
 .screen {
-  padding: max(16px, env(safe-area-inset-top)) 18px calc(40px + env(safe-area-inset-bottom));
+  --pad: 18px;
+  padding: max(16px, env(safe-area-inset-top)) var(--pad) calc(40px + env(safe-area-inset-bottom));
   min-height: 100dvh;
 }
 
@@ -246,7 +250,7 @@ html:active-view-transition-type(backward)::view-transition-new(root) { animatio
 @keyframes bump { from { scale: 1.25; } }
 
 .check-strip {
-  display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 14px; margin: 0 -18px; padding-inline: 18px;
+  display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 14px; margin: 0 calc(-1 * var(--pad)); padding-inline: var(--pad);
   scrollbar-width: none;
 }
 .check-pill {
@@ -271,14 +275,14 @@ html:active-view-transition-type(backward)::view-transition-new(root) { animatio
 
 /* People without a seat stay in view while the coach scrolls under them */
 .unseated-bar {
-  position: sticky; top: 0; z-index: 2; margin: 0 -18px 12px; padding: 10px 18px 12px;
+  position: sticky; top: 0; z-index: 2; margin: 0 calc(-1 * var(--pad)) 12px; padding: 10px var(--pad) 12px;
   background: color-mix(in srgb, var(--paper) 92%, transparent);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
 }
 .unseated-title { font-size: 14px; color: var(--ink-soft); margin-bottom: 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .unseated-title strong { color: var(--teal-deep); }
-.name-chips.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -18px; padding: 0 18px 2px; }
+.name-chips.scroll { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad) 2px; }
 .name-chips.scroll .name-chip { flex: none; }
 /* Everyone without a seat, A to Z; long lists scroll inside the bar */
 .name-chips.all { max-height: min(42dvh, 340px); overflow-y: auto; overscroll-behavior: contain; padding-bottom: 2px; }
@@ -330,6 +334,7 @@ html:active-view-transition-type(backward)::view-transition-new(root) { animatio
 }
 @keyframes breathe { 50% { background: var(--teal-soft); } }
 .seat-taken { background: var(--teal-mist); border-color: transparent; color: var(--ink); }
+.seat-taken.seat-here { background: var(--ok-soft); box-shadow: inset 0 -3px 0 var(--ok-bright); }
 .seat-taken.picked { background: var(--ink); color: #fff; }
 .seat-taken.picked .seat-number { color: #c9d3e2; }
 .seat-present { background: var(--teal); border-color: var(--teal); color: #fff; }
@@ -351,10 +356,11 @@ html:active-view-transition-type(backward)::view-transition-new(root) { animatio
 .name-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .name-chip {
   display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line);
-  background: var(--card); border-radius: 99px; padding: 4px 14px 4px 4px; font-weight: 600; font-size: 14px;
+  background: var(--card); border-radius: 99px; padding: 4px 14px 4px 4px; font-weight: 600; font-size: 16px;
   transition: background-color 0.25s, color 0.25s, border-color 0.25s, scale 0.35s var(--spring);
 }
 .name-chip:active { scale: 0.95; }
+.name-chip.here { border-color: var(--ok-bright); }
 .name-chip.picked { background: var(--teal); border-color: var(--teal); color: #fff; }
 .name-chip.picked .avatar { background: rgb(255 255 255 / 0.22); color: #fff; }
 .avatar {
@@ -513,3 +519,92 @@ input[aria-invalid='true'] { border-color: var(--danger); }
 }
 .toast-error { background: var(--danger); }
 @keyframes toast-in { from { opacity: 0; translate: 0 20px; scale: 0.96; } }
+
+/* ---- the red / green list ------------------------------------------------- */
+
+.roster-tools { display: grid; gap: 10px; margin-bottom: 14px; }
+.roster-tools input { min-height: 48px; }
+.roster-filter { display: flex; gap: 8px; flex-wrap: wrap; }
+.roster-filter button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px;
+  border: 1px solid var(--line-strong); background: var(--card); border-radius: 99px;
+  font-weight: 600; font-size: 14px; transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+}
+.filter-n { font-family: var(--mono); font-size: 12px; opacity: 0.75; }
+.roster-filter button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.roster-filter .filter-missing[aria-pressed='true'] { background: var(--danger); border-color: var(--danger); }
+.roster-filter .filter-here[aria-pressed='true'] { background: var(--ok-bright); border-color: var(--ok-bright); }
+.roster-none { margin: 6px 0 14px; }
+
+.roster { display: grid; gap: 8px; }
+.roster-row {
+  display: flex; align-items: stretch; border-radius: 16px; overflow: hidden;
+  border: 1.5px solid; transition: background-color 0.3s, border-color 0.3s;
+}
+.roster-row.away { background: var(--danger-soft); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+.roster-row.here { background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok-bright) 55%, transparent); }
+.roster-toggle {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left;
+  border: none; background: none; padding: 12px 8px 12px 14px; transition: scale 0.3s var(--spring);
+}
+.roster-toggle:active { scale: 0.98; }
+.roster-dot {
+  flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  color: #fff; transition: background-color 0.3s;
+}
+.away .roster-dot { background: var(--danger); }
+.here .roster-dot {
+  background: var(--ok-bright);
+  @media (prefers-reduced-motion: no-preference) { animation: bump 0.4s var(--spring); }
+}
+.roster-text { display: grid; min-width: 0; }
+/* Big names: easy to find on a phone held at arm's length */
+.roster-name {
+  font-size: clamp(1.125rem, 1rem + 0.5vw, 1.3rem); font-weight: 700; line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.away .roster-name { color: #8a1c16; }
+.here .roster-name { color: #1f5c3a; }
+.roster-meta {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  font-size: 13px; font-weight: 600; color: var(--muted);
+}
+.roster-call {
+  flex: none; width: 58px; display: grid; place-items: center; color: var(--ink);
+  border-left: 1.5px solid color-mix(in srgb, currentColor 12%, transparent); text-decoration: none;
+  transition: background-color 0.2s;
+}
+.roster-call:active { background: rgb(11 60 71 / 0.08); }
+
+.bus-group {
+  margin-top: 22px;
+  content-visibility: auto; contain-intrinsic-size: auto 300px auto 900px;
+}
+.bus-group-title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px; }
+.bus-group-name { font-family: var(--serif); font-size: 21px; font-weight: 500; }
+.counter-action { margin-left: auto; align-self: center; }
+
+/* ---- guide link: no copying, watermark ------------------------------------ */
+
+.no-copy body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.no-copy input { -webkit-user-select: text; user-select: text; }
+.watermark {
+  position: fixed; inset: -40%; z-index: 5; pointer-events: none;
+  display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 56px 72px;
+  rotate: -24deg; font-family: var(--mono); font-size: 15px; font-weight: 500; white-space: nowrap;
+  color: rgb(11 60 71 / 0.075);
+}
+
+/* ---- computers and tablets: use the whole width --------------------------- */
+
+@media (min-width: 760px) {
+  .app { max-width: 1240px; }
+  .screen { --pad: 36px; }
+  .display { font-size: 40px; }
+  .segmented { max-width: 440px; }
+  .tickets, .bus-cards { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+  .roster { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+  .roster-tools { grid-template-columns: minmax(260px, 420px) auto; align-items: center; }
+  .coach, .layout-chip, .unseated-bar .search-row { max-width: 620px; margin-inline: auto; }
+  .hint { width: fit-content; }
+}

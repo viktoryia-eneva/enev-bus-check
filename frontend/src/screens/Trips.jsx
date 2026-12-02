@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { errorText, logout, officeApi } from '../api.js'
-import { clock, daysAway, greeting, shortDate } from '../format.js'
+import { clock, daysAway, greeting, shortDate, todayText } from '../format.js'
 import Icon from '../Icon.jsx'
 import { go, withTransition } from '../nav.js'
 import { t } from '../i18n.js'
@@ -81,7 +81,11 @@ function TripTicket({ trip }) {
       <span className="ticket-main">
         <span className="ticket-meta">
           <span>{t('departure')}</span>
-          <span>{shortDate(trip.departure_date)}{trip.departure_time ? ` · ${trip.departure_time}` : ''}</span>
+          <span>
+            {shortDate(trip.departure_date)}
+            {trip.return_date && trip.return_date !== trip.departure_date ? `–${shortDate(trip.return_date)}` : ''}
+            {trip.departure_time ? ` · ${trip.departure_time}` : ''}
+          </span>
         </span>
         <span className="ticket-route" aria-hidden="true">
           <span className="route-line" />
@@ -92,10 +96,14 @@ function TripTicket({ trip }) {
       </span>
       <span className="ticket-stub">
         <span>{t('coachesCaps', { n: trip.bus_count })}</span>
-        {trip.suggest_finish
-          ? <span className="chip chip-gold">{t('timeToFinish')}</span>
-          : <span className="ticket-when">{trip.finished_at ? t('finishedWord') : daysAway(trip.departure_date)}</span>}
+        <span className="ticket-when">{trip.finished_at ? t('finishedWord') : onTheRoad(trip) ? t('onTheRoad') : daysAway(trip.departure_date)}</span>
       </span>
     </button>
   )
+}
+
+// Left already and not back yet
+function onTheRoad(trip) {
+  const today = todayText()
+  return trip.departure_date < today && (trip.return_date || '') >= today
 }

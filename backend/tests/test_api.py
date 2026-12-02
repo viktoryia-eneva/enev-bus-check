@@ -65,23 +65,26 @@ def test_answers_are_never_cached_or_indexed(client):
 
 # --- trips -----------------------------------------------------------------
 
-def test_trips_are_listed_and_old_ones_suggest_finishing(client, office, db):
+def test_trips_move_to_past_after_their_last_day(client, office, db):
     db.execute(
-        f"INSERT INTO {SRC}.trips (id, destination, departure_date) "
-        "VALUES (2, 'Old City', '2026-01-10')"
+        f"INSERT INTO {SRC}.trips (id, destination, departure_date, return_date) VALUES "
+        "(2, 'Old City', '2026-01-10', NULL), "
+        "(3, 'Long Ago', '2026-01-01', '2026-01-03'), "
+        "(4, 'Still On', '2026-01-01', '2099-01-03'), "
+        "(5, 'Later', '2099-02-01', NULL)"
     )
-    trips = client.get("/trips", headers=office).json()
-    assert [t["id"] for t in trips] == [2, 1]  # by departure date
-    by_id = {t["id"]: t for t in trips}
-    assert by_id[2]["suggest_finish"] is True
-    assert by_id[1]["suggest_finish"] is False
-    assert by_id[1]["bus_count"] == 2
+    upcoming = client.get("/trips", headers=office).json()
+    assert [t["id"] for t in upcoming] == [4, 1, 5]  # soonest first
+    assert {t["id"]: t["bus_count"] for t in upcoming}[1] == 2
+
+    past = client.get("/trips?past=true", headers=office).json()
+    assert [t["id"] for t in past] == [2, 3]  # latest first
 
 
 def test_finishing_moves_a_trip_to_finished_and_back(client, office):
     assert client.post("/trips/1/finish", headers=office).status_code == 200
     assert client.get("/trips", headers=office).json() == []
-    finished = client.get("/trips?finished=true", headers=office).json()
+    finished = client.get("/trips?past=true", headers=office).json()
     assert [t["id"] for t in finished] == [1]
 
     assert client.delete("/trips/1/finish", headers=office).status_code == 200
@@ -277,17 +280,46 @@ def test_finishing_the_trip_ends_links_for_good(client, office):
     assert client.get("/guide/bus", headers=guide).status_code == 401
 
 
-def test_links_expire_and_old_trips_get_none(client, office, db):
+def test_links_end_at_midnight_of_the_last_day(client, office, db):
     guide = guide_link(client, office, 1)
     expires = client.get("/trips/1", headers=office).json()["buses"][0]["guide_link_expires_at"]
-    assert expires.startswith("2026-12-17T23:59:59")  # 5 days after departure, Sofia time
+    assert expires.startswith("2026-12-12T23:59:59")  # one-day trip, Sofia time
 
-    db.execute(f"UPDATE {APP}.guide_links SET created_at = now() - interval '2 days', "
-               "expires_at = now() - interval '1 second'")
+    # A return date set later in the Management System moves the end
+    db.execute(f"UPDATE {SRC}.trips SET return_date = '2026-12-14' WHERE id = 1")
+    assert client.get("/guide/bus", headers=guide).json()["link_expires_at"].startswith(
+        "2026-12-14T23:59:59")
+
+    # Once the last day is over the link stops and no new one can be made
+    db.execute(f"UPDATE {SRC}.trips SET departure_date = '2026-01-10', "
+               "return_date = '2026-01-11' WHERE id = 1")
     assert client.get("/guide/bus", headers=guide).status_code == 401
-
-    db.execute(f"UPDATE {SRC}.trips SET departure_date = '2026-01-10' WHERE id = 1")
     assert client.post("/buses/1/guide-link", headers=office).status_code == 409
+    assert client.get("/trips/1", headers=office).json()["buses"][0]["guide_link_expires_at"] is None
+
+
+def test_a_bus_named_after_a_coach_gets_its_plan(client, office, db):
+    for name in ("6320 (4 места)", "CB3869 (4 места)"):
+        add_layout(client, office, name=name, seats=4)
+
+    db.execute(f"UPDATE {SRC}.trip_buses SET name = 'СВ6320АО' WHERE id = 1")
+    db.execute(f"UPDATE {SRC}.trip_buses SET name = 'Автобус 2' WHERE id = 2")
+    first, second = client.get("/trips/1", headers=office).json()["buses"]
+    assert (first["layout_name"], first["layout_auto"]) == ("6320 (4 места)", True)
+    assert second["layout_id"] is None
+
+    # The number must match the coach letters too
+    db.execute(f"UPDATE {SRC}.trip_buses SET name = 'СА3869РА' WHERE id = 2")
+    assert client.get("/buses/2", headers=office).json()["layout"] is None
+    db.execute(f"UPDATE {SRC}.trip_buses SET name = 'св 3869 се' WHERE id = 2")
+    assert client.get("/buses/2", headers=office).json()["layout"]["name"] == "CB3869 (4 места)"
+
+    # Seats work on the automatic plan, and a plan picked by hand wins
+    assert client.put("/buses/1/seats/1", headers=office, json={"seat_number": 2}).status_code == 200
+    other = add_layout(client, office, name="Other", seats=4)
+    client.put("/buses/1/layout", headers=office, json={"layout_id": other})
+    layout = client.get("/buses/1", headers=office).json()["layout"]
+    assert (layout["name"], layout["auto"]) == ("Other", False)
 
 
 def test_wrong_guide_tokens_lock_the_address_out(client):

@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { guideApi } from '../api.js'
 import BusScreen, { BusHeader } from '../BusScreen.jsx'
-import { dateTime } from '../format.js'
+import { dateTime, shortDate } from '../format.js'
 import { t } from '../i18n.js'
 import { LangSwitch } from '../ui.jsx'
 import Icon from '../Icon.jsx'
@@ -18,6 +18,23 @@ export default function Guide() {
   const token = useMemo(guideToken, [])
   const api = useMemo(() => guideApi(token), [token])
   const [dead, setDead] = useState(!token)
+
+  // Names and phones cannot be copied out of the guide's screen. A website
+  // cannot block screenshots (only App Store / Play apps can), so every
+  // screenshot carries the watermark below instead.
+  useEffect(() => {
+    const stop = (event) => {
+      if (!event.target.closest?.('input')) event.preventDefault()
+    }
+    document.addEventListener('copy', stop)
+    document.addEventListener('contextmenu', stop)
+    document.documentElement.classList.add('no-copy')
+    return () => {
+      document.removeEventListener('copy', stop)
+      document.removeEventListener('contextmenu', stop)
+      document.documentElement.classList.remove('no-copy')
+    }
+  }, [])
   // A dead link also wipes the names and phones kept on this phone
   const onDeadLink = useCallback(() => {
     api.forget()
@@ -45,10 +62,21 @@ export default function Guide() {
       header={(view) => (
         <>
           <BusHeader view={view} eyebrow={t('guideEyebrow')} />
+          {view && <Watermark text={`ENEV · ${view.bus.name} · ${shortDate(view.trip.departure_date)}`} />}
           {view?.link_expires_at && (
             <p className="muted small guide-note">{t('linkWorksUntil', { when: dateTime(view.link_expires_at) })}</p>
           )}
         </>
       )} />
+  )
+}
+
+// Faint repeated text over the whole screen: a screenshot shows which bus
+// and trip it came from
+function Watermark({ text }) {
+  return (
+    <div className="watermark" aria-hidden="true">
+      {Array.from({ length: 60 }, (_, index) => <span key={index}>{text}</span>)}
+    </div>
   )
 }

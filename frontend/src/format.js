@@ -30,6 +30,12 @@ export function daysAway(text) {
   return days > 0 ? t('inDays', { n: days }) : t('daysAgo', { n: -days })
 }
 
+// Today as "YYYY-MM-DD" on this phone, to compare with trip dates
+export function todayText() {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
 export function dateTime(value) {
   if (!value) return ''
   return new Intl.DateTimeFormat(locale(), {

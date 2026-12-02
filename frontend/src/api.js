@@ -85,7 +85,7 @@ export function logout() {
 
 export const officeApi = {
   checkLogin: () => office('/auth/check'),
-  trips: (finished) => office(`/trips?finished=${finished}`),
+  trips: (past) => office(`/trips?past=${past}`),
   trip: (id) => office(`/trips/${id}`),
   finishTrip: (id) => office(`/trips/${id}/finish`, { method: 'POST' }),
   reopenTrip: (id) => office(`/trips/${id}/finish`, { method: 'DELETE' }),
@@ -155,7 +155,7 @@ export function errorText(error) {
     'Choose a seat plan first': 'errChoosePlan',
     'No such seat in this plan': 'errNoSeat',
     'The trip is finished': 'errTripFinished',
-    'The trip is too long ago': 'errTooLongAgo',
+    'The trip is over': 'errTripOver',
     'This link is no longer active': 'errLinkDead',
   }
   return t(known[error.message] || 'errGeneric')

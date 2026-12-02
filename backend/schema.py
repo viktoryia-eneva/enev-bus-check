@@ -13,7 +13,8 @@ NAME = re.compile(r"[a-z_][a-z0-9_]*\Z")
 
 # The ONLY Management System data the app may see. No EGN, no money.
 READ_COLUMNS = {
-    "trips": ("id", "destination", "departure_date", "departure_time", "meeting_point"),
+    "trips": ("id", "destination", "departure_date", "return_date",
+              "departure_time", "meeting_point"),
     "trip_buses": ("id", "trip_id", "name", "seats"),
     "bookings": ("id", "trip_id", "bus_id", "status", "phone"),
     "passengers": ("id", "booking_id", "full_name"),

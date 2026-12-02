@@ -8,10 +8,12 @@ Trips, buses and passengers are read from the Management System tables
 (SRC) and never changed. Everything this app writes goes to APP tables.
 """
 from contextlib import asynccontextmanager
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timezone
 from typing import Any, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
+
+import re
 
 import psycopg
 from psycopg.types.json import Jsonb
@@ -25,8 +27,6 @@ from database import APP, SRC, close_pool, get_connection
 from layouts import plan_problems, seat_numbers
 
 SOFIA = ZoneInfo("Europe/Sofia")
-LINK_DAYS_AFTER_DEPARTURE = 5
-SUGGEST_FINISH_AFTER_DAYS = 4
 CHECKS_SHOWN = 30
 FRONTEND_URL = setting("BUS_CHECK_FRONTEND_URL", "http://localhost:5173").rstrip("/")
 
@@ -155,17 +155,19 @@ def require_guide(request: Request, x_guide_token: str | None = Header(default=N
         with get_connection() as connection:
             row = connection.execute(
                 f"""
-                SELECT g.bus_id
+                SELECT g.bus_id, t.departure_date, t.return_date
                 FROM {APP}.guide_links g
                 JOIN {SRC}.trip_buses tb ON tb.id = g.bus_id
+                JOIN {SRC}.trips t ON t.id = tb.trip_id
                 LEFT JOIN {APP}.finished_trips f ON f.trip_id = tb.trip_id
                 WHERE g.token_hash = %s
                   AND g.revoked_at IS NULL
-                  AND g.expires_at > now()
                   AND f.trip_id IS NULL
                 """,
                 (auth.guide_token_hash(x_guide_token),),
             ).fetchone()
+        if row is not None and trip_is_over(row):
+            row = None
 
     if row is None:
         auth.record_failure(client)
@@ -184,15 +186,54 @@ def parse_day(text: str | None) -> date | None:
         return None
 
 
-def today() -> date:
-    return datetime.now(SOFIA).date()
+def trip_end(trip: dict) -> datetime | None:
+    """23:59:59 Sofia time on the trip's last day: the return date from the
+    Management System, or the departure day for a one-day trip."""
+    leaves = parse_day(trip["departure_date"])
+    back = parse_day(trip.get("return_date"))
+    last = max(d for d in (leaves, back) if d) if (leaves or back) else None
+    if last is None:
+        return None
+    return datetime.combine(last, time(23, 59, 59), SOFIA)
+
+
+def trip_is_over(trip: dict) -> bool:
+    end = trip_end(trip)
+    return end is not None and end < datetime.now(SOFIA)
+
+
+# Bus names in the Management System are number plates, e.g. "СВ6320АО".
+# Cyrillic letters that look Latin are read as Latin, so the plate finds
+# the plan named after the coach ("6320 (54 места)", "CB3869 (55 места)").
+LOOKALIKE = str.maketrans("АВЕКМНОРСТУХ", "ABEKMHOPCTYX")
+PLATE = re.compile(r"([A-Z]*)(\d{4})")
+
+
+def plate_key(text: str) -> tuple[str, str] | None:
+    clean = re.sub(r"[^A-Z0-9]", "", (text or "").upper().translate(LOOKALIKE))
+    found = PLATE.search(clean)
+    return (found.group(1), found.group(2)) if found else None
+
+
+def plan_for_plate(bus_name: str, layouts: list[dict]) -> dict | None:
+    """The one plan whose coach number is in the bus name, else None."""
+    plate = plate_key(bus_name)
+    if plate is None:
+        return None
+    found = []
+    for layout in layouts:
+        key = plate_key(layout["name"].split("(")[0])
+        if key and key[1] == plate[1] and plate[0].startswith(key[0]):
+            found.append(layout)
+    return found[0] if len(found) == 1 else None
 
 
 def bus_info(connection, bus_id: int) -> dict:
     bus = connection.execute(
         f"""
         SELECT tb.id, tb.name, tb.seats, tb.trip_id,
-               t.destination, t.departure_date, t.departure_time, t.meeting_point,
+               t.destination, t.departure_date, t.return_date,
+               t.departure_time, t.meeting_point,
                f.trip_id IS NOT NULL AS finished,
                l.id AS layout_id, l.name AS layout_name,
                l.seat_count AS layout_seat_count, l.plan
@@ -207,6 +248,18 @@ def bus_info(connection, bus_id: int) -> dict:
     ).fetchone()
     if bus is None:
         raise HTTPException(status_code=404, detail="Bus not found")
+
+    # No plan picked by hand: use the one named after the coach, if any
+    bus["layout_auto"] = False
+    if bus["layout_id"] is None:
+        layouts = connection.execute(
+            f"SELECT id, name, seat_count, plan FROM {APP}.bus_layouts"
+        ).fetchall()
+        auto = plan_for_plate(bus["name"], layouts)
+        if auto is not None:
+            bus.update(layout_id=auto["id"], layout_name=auto["name"],
+                       layout_seat_count=auto["seat_count"], plan=auto["plan"],
+                       layout_auto=True)
     return bus
 
 
@@ -278,6 +331,7 @@ def bus_view(connection, bus_id: int) -> dict:
             "name": bus["layout_name"],
             "seat_count": bus["layout_seat_count"],
             "plan": bus["plan"],
+            "auto": bus["layout_auto"],
         }
     return {
         "bus": {"id": bus["id"], "name": bus["name"], "seats": bus["seats"]},
@@ -285,9 +339,11 @@ def bus_view(connection, bus_id: int) -> dict:
             "id": bus["trip_id"],
             "destination": bus["destination"],
             "departure_date": bus["departure_date"],
+            "return_date": bus["return_date"],
             "departure_time": bus["departure_time"],
             "meeting_point": bus["meeting_point"],
             "finished": bus["finished"],
+            "over": trip_is_over(bus),
         },
         "layout": layout,
         "passengers": bus_passengers(connection, bus),
@@ -453,30 +509,27 @@ def check_login():
 
 
 @office.get("/trips")
-def list_trips(finished: bool = False):
-    order = "DESC" if finished else "ASC"
+def list_trips(past: bool = False):
+    """Upcoming trips (soonest first), or past ones (latest first). A trip
+    is past after its last day, or earlier when finished by hand."""
     with get_connection() as connection:
         trips = connection.execute(
             f"""
-            SELECT t.id, t.destination, t.departure_date, t.departure_time,
-                   f.finished_at,
+            SELECT t.id, t.destination, t.departure_date, t.return_date,
+                   t.departure_time, f.finished_at,
                    (SELECT count(*) FROM {SRC}.trip_buses tb
                     WHERE tb.trip_id = t.id) AS bus_count
             FROM {SRC}.trips t
             LEFT JOIN {APP}.finished_trips f ON f.trip_id = t.id
-            WHERE (f.trip_id IS NOT NULL) = %s
-            ORDER BY t.departure_date {order}, t.id
-            """,
-            (finished,),
+            ORDER BY t.departure_date, t.id
+            """
         ).fetchall()
 
-    for trip in trips:
-        day = parse_day(trip["departure_date"])
-        trip["suggest_finish"] = bool(
-            not finished and day
-            and day + timedelta(days=SUGGEST_FINISH_AFTER_DAYS) <= today()
-        )
-    return trips
+    chosen = [
+        t for t in trips
+        if (t["finished_at"] is not None or trip_is_over(t)) == past
+    ]
+    return chosen[::-1] if past else chosen
 
 
 @office.get("/trips/{trip_id}")
@@ -484,8 +537,8 @@ def get_trip(trip_id: int):
     with get_connection() as connection:
         trip = connection.execute(
             f"""
-            SELECT t.id, t.destination, t.departure_date, t.departure_time,
-                   t.meeting_point, f.finished_at
+            SELECT t.id, t.destination, t.departure_date, t.return_date,
+                   t.departure_time, t.meeting_point, f.finished_at
             FROM {SRC}.trips t
             LEFT JOIN {APP}.finished_trips f ON f.trip_id = t.id
             WHERE t.id = %s
@@ -494,6 +547,8 @@ def get_trip(trip_id: int):
         ).fetchone()
         if trip is None:
             raise HTTPException(status_code=404, detail="Trip not found")
+        trip["over"] = trip_is_over(trip)
+        links_work = trip["finished_at"] is None and not trip["over"]
 
         bus_ids = [
             row["id"]
@@ -507,10 +562,7 @@ def get_trip(trip_id: int):
             bus = bus_info(connection, bus_id)
             riders = bus_passengers(connection, bus)
             link = connection.execute(
-                f"""
-                SELECT max(expires_at) AS expires_at FROM {APP}.guide_links
-                WHERE bus_id = %s AND revoked_at IS NULL AND expires_at > now()
-                """,
+                f"SELECT 1 FROM {APP}.guide_links WHERE bus_id = %s AND revoked_at IS NULL",
                 (bus_id,),
             ).fetchone()
             trip["buses"].append({
@@ -520,9 +572,10 @@ def get_trip(trip_id: int):
                 "layout_id": bus["layout_id"],
                 "layout_name": bus["layout_name"],
                 "layout_seat_count": bus["layout_seat_count"],
+                "layout_auto": bus["layout_auto"],
                 "passenger_count": len(riders),
                 "seated_count": sum(1 for p in riders if p["seat"] is not None),
-                "guide_link_expires_at": link["expires_at"],
+                "guide_link_expires_at": trip_end(trip) if link and links_work else None,
             })
     return trip
 
@@ -685,14 +738,14 @@ def create_guide_link(bus_id: int):
         if bus["finished"]:
             raise HTTPException(status_code=409, detail="The trip is finished")
 
-        day = parse_day(bus["departure_date"])
-        if day is None:
+        # The link works until the end of the trip's last day. That day is
+        # read again on every guide request, so a later return date in the
+        # Management System moves it.
+        expires_at = trip_end(bus)
+        if expires_at is None:
             raise HTTPException(status_code=409, detail="The trip has no valid date")
-        expires_at = datetime.combine(
-            day + timedelta(days=LINK_DAYS_AFTER_DEPARTURE), time(23, 59, 59), SOFIA
-        )
         if expires_at <= datetime.now(SOFIA):
-            raise HTTPException(status_code=409, detail="The trip is too long ago")
+            raise HTTPException(status_code=409, detail="The trip is over")
 
         connection.execute(
             f"UPDATE {APP}.guide_links SET revoked_at = now() WHERE bus_id = %s AND revoked_at IS NULL",
@@ -728,14 +781,9 @@ guide = APIRouter(prefix="/guide")
 @guide.get("/bus")
 def guide_bus(bus_id: int = Depends(require_guide)):
     with get_connection() as connection:
+        bus = bus_info(connection, bus_id)
         view = bus_view(connection, bus_id)
-        view["link_expires_at"] = connection.execute(
-            f"""
-            SELECT max(expires_at) AS e FROM {APP}.guide_links
-            WHERE bus_id = %s AND revoked_at IS NULL
-            """,
-            (bus_id,),
-        ).fetchone()["e"]
+    view["link_expires_at"] = trip_end(bus)
     return view
 
 

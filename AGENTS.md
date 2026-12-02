@@ -3,14 +3,14 @@
 Read this file at the start of every session. It is the project map and the rules that always apply.
 
 ## What this is
-A phone app (PWA) for the person in the coach on an Enev Group trip. She picks a trip and a bus, sees the bus seat map, puts each passenger on the seat they sit on (once per trip) and then, at every stop, marks who is back on board. Works without internet and syncs later.
+A phone app (PWA) for the person in the coach on an Enev Group trip. She opens a trip and sees everybody on a red / green list (red until they arrive, a tap turns them green, the phone button calls them); later she puts each passenger on their seat on the bus seat map, and at every stop starts a new check where everyone is red again. Works without internet and syncs later.
 
 It is a separate project from the Enev Group Management System, but reads the same database: trips, buses and passengers come from the Management System tables, so nothing is typed twice.
 
 ## Data and access (the most important rule)
 - Shared PostgreSQL on Supabase. Management System tables live in `public` (`SOURCE_SCHEMA`); this app's own tables live in `bus_check` (`APP_SCHEMA`).
 - At runtime the app connects as the limited role `bus_check_app`. It can read only:
-  - `trips`: id, destination, departure_date, departure_time, meeting_point
+  - `trips`: id, destination, departure_date, return_date, departure_time, meeting_point
   - `trip_buses`: id, trip_id, name, seats
   - `bookings`: id, trip_id, bus_id, status, phone
   - `passengers`: id, booking_id, full_name
@@ -52,10 +52,11 @@ Cream paper (`#f6f2ea`), deep teal (`#0b3c47`, `#0e6f7a`) and gold (`#c9a046`), 
 - A passenger is shown on a bus only while their booking is active and its `bus_id` is that bus; a stale seat from an earlier bus is ignored.
 - Ids of checks are UUIDs so the phone can create them offline.
 - Offline: every bus change goes through the outbox (`frontend/src/offline.js`) and is sent in order; checks and marks carry the phone's time (`started_at`, `marked_at`), clamped by `phone_time()` on the server. The last API answers are kept in localStorage and wiped on logout or a dead guide link. `public/sw.js` keeps only the app's own files, never API data.
-- Buses and who rides in which bus come from the Management System only. This app picks a seat plan (`bus_layouts`) per bus, often at the last minute, and the plan can be changed.
-- Guide links: one per bus, the secret token is never stored (only its SHA-256), the guide sees only that bus (names, seats, booking phone) and may mark present/absent (`marked_by = 'guide'`). A link dies when the trip is finished, 5 days after departure at the latest, or when revoked. Every guide request checks all three.
+- Buses and who rides in which bus come from the Management System only. A bus named after a coach's plate ("СВ6320АО") gets that coach's plan by itself (`plan_for_plate`, Cyrillic look-alike letters read as Latin); otherwise the office picks a plan (`bus_layouts`) inside the bus, often at the last minute. A plan picked by hand wins and can be changed.
+- Guide links: one per bus, the secret token is never stored (only its SHA-256), the guide sees only that bus (names, seats, booking phone) and may mark present/absent (`marked_by = 'guide'`). A link dies when the trip is finished, at 23:59 Sofia time on the trip's last day (`return_date`, or the departure day for a one-day trip, read live from the Management System), or when revoked. Every guide request checks all three. The guide screen blocks copying and shows a watermark (bus and date); a website cannot block screenshots.
 - Timestamps are `timestamptz`.
-- A trip is finished only by hand ("Приключи"); after 4 days from departure the app suggests it. Finished trips stay readable and can be reopened.
+- A trip moves to "Past" by itself after its last day; "Приключи" closes it earlier (and stops the guide links). Finished trips stay readable and can be reopened.
+- The red / green list uses a bus's latest check; the first tap on a bus with no check starts "Тръгване". "Нова проверка" on the trip screen starts one in every bus.
 
 ## Rules for all ENEV projects
 **Language.** Talk to the owner in Bulgarian. Code, comments and commit messages in English.

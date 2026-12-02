@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { busApi, errorText, officeApi } from '../api.js'
 import BusScreen, { BusHeader } from '../BusScreen.jsx'
 import Icon from '../Icon.jsx'
@@ -13,17 +13,10 @@ export default function OfficeBus({ busId }) {
   const [toDelete, setToDelete] = useState(null)
   const toast = useToast()
 
-  // A bus without a seat plan opens straight on choosing one (only once,
-  // so closing the list leaves the "choose" button instead)
-  const askedForPlan = useRef(false)
+  // The plan comes by itself from the coach number in the bus name; if it
+  // does not, it is chosen in the "Seats" tab when it is needed
   const [hasPlan, setHasPlan] = useState(true)
-  const onView = useCallback((view) => {
-    setHasPlan(Boolean(view.layout))
-    if (!view.layout && !askedForPlan.current) {
-      askedForPlan.current = true
-      setPicker(true)
-    }
-  }, [])
+  const onView = useCallback((view) => setHasPlan(Boolean(view.layout)), [])
 
   async function deleteCheck() {
     const { check, done } = toDelete
