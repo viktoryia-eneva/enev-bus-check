@@ -146,6 +146,14 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
             </button>
           </div>
 
+          {onDeleteCheck && check && (
+            <button type="button" className="button ghost-danger small-button check-delete"
+              onClick={() => onDeleteCheck({ ...check, label: `${check.label} · ${clock(check.started_at)}` },
+                () => { setCheckId(null); load() })}>
+              <Icon name="trash" size={16} /> {t('deleteCheckButton', { label: `${check.label} · ${clock(check.started_at)}` })}
+            </button>
+          )}
+
           {total === 0 ? (
             <p className="empty muted">{t('noPeople')}</p>
           ) : (
@@ -158,12 +166,6 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
             </>
           )}
 
-          {onDeleteCheck && check && (
-            <button type="button" className="button ghost-danger small-button"
-              onClick={() => onDeleteCheck(check, () => { setCheckId(null); load() })}>
-              <Icon name="trash" size={16} /> {t('deleteCheckButton', { label: check.label })}
-            </button>
-          )}
         </>
       ) : (
         <>

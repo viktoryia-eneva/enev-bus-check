@@ -54,8 +54,11 @@ export function greeting() {
   return t('evening')
 }
 
+// First letters of the first name and the surname: "Таня Зафирова Кирилова" -> "ТК"
 export function initials(name) {
-  return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
+  const parts = name.split(/\s+/).filter(Boolean)
+  const ends = parts.length > 1 ? [parts[0], parts.at(-1)] : parts
+  return ends.map((part) => part[0]).join('').toLocaleUpperCase('bg')
 }
 
 export function people(count) {

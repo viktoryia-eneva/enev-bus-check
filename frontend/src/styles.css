@@ -134,6 +134,7 @@ html:active-view-transition-type(backward)::view-transition-new(root) { animatio
 .button.wide { width: 100%; }
 .button.phone { font-family: var(--mono); font-size: 18px; margin: 4px 0 6px; }
 .small-button { min-height: 40px; padding: 0 12px; font-size: 14px; margin-top: 24px; }
+.small-button.check-delete { margin-top: 0; margin-bottom: 8px; justify-self: start; }
 
 .chip {
   display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600;
