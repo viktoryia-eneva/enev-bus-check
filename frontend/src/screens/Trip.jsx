@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { busApi, errorText, officeApi } from '../api.js'
 import { NewCheckSheet, SyncStatus } from '../BusScreen.jsx'
-import { clock, dateTime, daysAway, longDate, people } from '../format.js'
+import { dateTime, daysAway, longDate, people } from '../format.js'
 import Icon from '../Icon.jsx'
 import { back, go, withTransition } from '../nav.js'
 import { planName, t } from '../i18n.js'
@@ -224,7 +224,7 @@ function BusGroup({ bus, query, filter, onCounts, register }) {
       <h2 className="bus-group-title">
         <span className="bus-group-name">{bus.name}</span>
         <span className="count">{here} / {riders.length}</span>
-        {check && <span className="eyebrow">{check.label} · {clock(check.started_at)}</span>}
+        {check && <span className="eyebrow">{check.label}</span>}
       </h2>
       {riders.length === 0
         ? <p className="muted small">{t('noPeople')}</p>

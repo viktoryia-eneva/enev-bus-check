@@ -260,9 +260,7 @@ html:active-view-transition-type(backward)::view-transition-new(root) { animatio
   transition: background-color 0.25s, color 0.25s, scale 0.3s var(--spring);
 }
 .check-pill:active { scale: 0.95; }
-.check-pill-time { font-family: var(--mono); font-size: 11px; font-weight: 500; color: var(--muted); }
 .check-pill.active { background: var(--ink); border-color: var(--ink); color: #fff; }
-.check-pill.active .check-pill-time { color: #c9d3e2; }
 .check-pill.new { display: flex; align-items: center; gap: 6px; border-style: dashed; color: var(--teal-deep); }
 
 .layout-chip {

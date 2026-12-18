@@ -138,7 +138,6 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
               <button key={c.id} type="button" className={`check-pill${c.id === check?.id ? ' active' : ''}`}
                 onClick={() => withTransition(() => setCheckId(c.id))}>
                 <span>{c.label}</span>
-                <span className="check-pill-time">{clock(c.started_at)}</span>
               </button>
             ))}
             <button type="button" className="check-pill new" onClick={() => setAskCheck(true)}>
@@ -148,9 +147,8 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
 
           {onDeleteCheck && check && (
             <button type="button" className="button ghost-danger small-button check-delete"
-              onClick={() => onDeleteCheck({ ...check, label: `${check.label} · ${clock(check.started_at)}` },
-                () => { setCheckId(null); load() })}>
-              <Icon name="trash" size={16} /> {t('deleteCheckButton', { label: `${check.label} · ${clock(check.started_at)}` })}
+              onClick={() => onDeleteCheck(check, () => { setCheckId(null); load() })}>
+              <Icon name="trash" size={16} /> {t('deleteCheckButton', { label: check.label })}
             </button>
           )}
 
