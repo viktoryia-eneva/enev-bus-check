@@ -7,6 +7,7 @@ const STRINGS = {
     // common
     back: 'Назад', cancel: 'Откажи', no: 'Не', loading: 'Зарежда…', language: 'Език',
     offline: 'Без интернет',
+    waking: 'Сървърът се събужда',
     dataFrom: ({ time }) => `данни от ${time}`,
     changes: ({ n }) => (n === 1 ? '1 промяна' : `${n} промени`),
     waiting: ({ changes }) => ` · ${changes} чакат`,
@@ -137,6 +138,7 @@ const STRINGS = {
   en: {
     back: 'Back', cancel: 'Cancel', no: 'No', loading: 'Loading…', language: 'Language',
     offline: 'No internet',
+    waking: 'The server is waking up',
     dataFrom: ({ time }) => `data from ${time}`,
     changes: ({ n }) => (n === 1 ? '1 change' : `${n} changes`),
     waiting: ({ changes }) => ` · ${changes} waiting`,

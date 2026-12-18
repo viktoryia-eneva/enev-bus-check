@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { errorText, logout, officeApi } from '../api.js'
-import { clock, daysAway, greeting, shortDate, todayText } from '../format.js'
+import { daysAway, greeting, shortDate, todayText } from '../format.js'
+import { SyncStatus } from '../BusScreen.jsx'
 import Icon from '../Icon.jsx'
+import { useFresh } from '../offline.js'
 import { go, withTransition } from '../nav.js'
 import { t } from '../i18n.js'
 import { LangSwitch, Segmented, Spinner } from '../ui.jsx'
@@ -14,18 +16,20 @@ export default function Trips() {
   const [trips, setTrips] = useState(null)
   const [error, setError] = useState('')
 
+  const [fresh, setFresh] = useState(0)
+  useFresh(useCallback(() => setFresh((n) => n + 1), []))
+
   useEffect(() => {
     let alive = true
-    setTrips(null)
     officeApi.trips(tab === 'past')
       .then((data) => alive && setTrips(data))
       .catch((problem) => alive && setError(errorText(problem)))
     return () => { alive = false }
-  }, [tab])
+  }, [tab, fresh])
 
   function changeTab(value) {
     lastTab = value
-    withTransition(() => setTab(value), value === 'past' ? 'forward' : 'backward')
+    withTransition(() => { setTrips(null); setTab(value) }, value === 'past' ? 'forward' : 'backward')
   }
 
   return (
@@ -44,9 +48,7 @@ export default function Trips() {
         { value: 'past', label: t('past') },
       ]} />
 
-      {trips?.savedAt && (
-        <p className="sync offline" role="status"><span className="sync-dot" aria-hidden="true" />{t('offline')}<span className="sync-note">{t('dataFrom', { time: clock(trips.savedAt) })}</span></p>
-      )}
+      {trips?.savedAt && <SyncStatus online={false} waking={trips.waking} savedAt={trips.savedAt} />}
       {error && <p className="form-error">{error}</p>}
       {!trips && !error && <Spinner />}
       {trips && trips.length === 0 && (

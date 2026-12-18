@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { busApi, errorText, officeApi } from '../api.js'
-import { NewCheckSheet } from '../BusScreen.jsx'
+import { NewCheckSheet, SyncStatus } from '../BusScreen.jsx'
 import { clock, dateTime, daysAway, longDate, people } from '../format.js'
 import Icon from '../Icon.jsx'
 import { back, go, withTransition } from '../nav.js'
 import { planName, t } from '../i18n.js'
+import { useFresh } from '../offline.js'
 import { RosterList, RosterTools, isHere, pick } from '../Roster.jsx'
 import { Segmented, Sheet, Spinner, useToast } from '../ui.jsx'
 import { newCheck, presenceChange, useBus } from '../useBus.js'
@@ -25,6 +26,7 @@ export default function Trip({ tripId }) {
   }, [tripId])
 
   useEffect(load, [load])
+  useFresh(load)
 
   async function finish() {
     setConfirmFinish(false)
@@ -61,9 +63,7 @@ export default function Trip({ tripId }) {
       {!trip && !error && <Spinner />}
       {trip && (
         <>
-          {trip.savedAt && (
-            <p className="sync offline" role="status"><span className="sync-dot" aria-hidden="true" />{t('offline')}<span className="sync-note">{t('dataFrom', { time: clock(trip.savedAt) })}</span></p>
-          )}
+          {trip.savedAt && <SyncStatus online={false} waking={trip.waking} savedAt={trip.savedAt} />}
           <div className="trip-hero">
             <h1 className="display" style={{ viewTransitionName: 'trip-title' }}>{trip.destination}</h1>
             <p className="trip-when">

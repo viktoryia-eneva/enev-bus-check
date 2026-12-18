@@ -15,7 +15,7 @@ import { Segmented, Sheet, Spinner, useToast } from './ui.jsx'
 import { newCheck, presenceChange, useBus } from './useBus.js'
 
 export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDeleteCheck, onChooseLayout, onView }) {
-  const { view, error, savedAt, queue, change, load } = useBus(api, { onDeadLink, onView })
+  const { view, error, savedAt, waking, queue, change, load } = useBus(api, { onDeadLink, onView })
   const [mode, setMode] = useState('list')
   const [selected, setSelected] = useState(null)
   const [query, setQuery] = useState('')
@@ -116,7 +116,7 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
     <section className="screen bus-screen">
       {header(view)}
 
-      <SyncStatus online={online && !savedAt} waiting={queue.count} sending={queue.sending} savedAt={savedAt} />
+      <SyncStatus online={online && !savedAt} waking={waking} waiting={queue.count} sending={queue.sending} savedAt={savedAt} />
 
       <Segmented label={t('mode')} value={mode}
         onChange={(value) => withTransition(() => { setMode(value); setSelected(null) })}
@@ -261,8 +261,17 @@ export default function BusScreen({ api, header, onDeadLink, layoutSlot, onDelet
 }
 
 // Says plainly whether everything is saved, waiting, or being sent
-export function SyncStatus({ online, waiting, sending, savedAt }) {
+export function SyncStatus({ online, waking, waiting = 0, sending, savedAt }) {
   const changes = t('changes', { n: waiting })
+  if (waking) {
+    return (
+      <p className="sync sending" role="status">
+        <span className="sync-dot" aria-hidden="true" />
+        {t('waking')}…
+        {savedAt && <span className="sync-note">{t('dataFrom', { time: clock(savedAt) })}</span>}
+      </p>
+    )
+  }
   if (!online) {
     return (
       <p className="sync offline" role="status">

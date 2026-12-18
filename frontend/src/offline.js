@@ -137,6 +137,14 @@ export function withPending(view, ops, busId) {
   return { ...view, passengers, checks }
 }
 
+// Calls reload when a slow answer from a waking server finally arrives
+export function useFresh(reload) {
+  useEffect(() => {
+    window.addEventListener('bc:fresh', reload)
+    return () => window.removeEventListener('bc:fresh', reload)
+  }, [reload])
+}
+
 // ---- online or not -----------------------------------------------------
 
 export function useOnline() {

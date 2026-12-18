@@ -46,22 +46,57 @@ export async function login(password) {
   session.save(data.access_token)
 }
 
-// GET answers are remembered, so with no signal the last ones are shown
+// GET answers are remembered on the phone. On the free plan the server
+// sleeps after 15 idle minutes and needs up to a minute to wake, so when an
+// answer is slow the saved one is shown at once; the fresh one replaces it
+// (event "bc:fresh") as soon as it arrives. With no signal the saved one stays.
+const WAIT_MS = 2500
+const inflight = new Map()
+
+function fetchOnce(key, load) {
+  let entry = inflight.get(key)
+  if (!entry) {
+    entry = { late: false }
+    entry.promise = load()
+      .then((data) => {
+        remember(key, data)
+        if (entry.late) window.dispatchEvent(new CustomEvent('bc:fresh', { detail: key }))
+        return data
+      })
+      .finally(() => inflight.delete(key))
+    inflight.set(key, entry)
+  }
+  return entry
+}
+
+function fromSaved(saved, waking) {
+  const extra = { savedAt: saved.at, waking }
+  return Array.isArray(saved.data) ? Object.assign([...saved.data], extra) : { ...saved.data, ...extra }
+}
+
+const SLOW = Symbol('slow')
+
 async function remembered(key, load) {
+  const entry = fetchOnce(key, load)
+  const saved = recall(key)
   try {
-    const data = await load()
-    remember(key, data)
-    return data
+    if (!saved) return await entry.promise
+    const answer = await Promise.race([
+      entry.promise,
+      new Promise((resolve) => setTimeout(resolve, WAIT_MS, SLOW)),
+    ])
+    if (answer !== SLOW) return answer
+    entry.late = true
+    return fromSaved(saved, true)
   } catch (error) {
-    const saved = error.status === 0 && recall(key)
-    if (saved) {
-      return Array.isArray(saved.data)
-        ? Object.assign([...saved.data], { savedAt: saved.at })
-        : { ...saved.data, savedAt: saved.at }
-    }
+    if (error.status === 0 && saved) return fromSaved(saved, false)
     throw error
   }
 }
+
+// Start waking the server as soon as the app opens, while the login or the
+// saved trips are on the screen
+fetch(`${BASE}/health`, { mode: 'no-cors' }).catch(() => {})
 
 function office(path, options = {}) {
   const send = () => request(path, {

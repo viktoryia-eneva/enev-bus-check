@@ -13,6 +13,7 @@ export function useBus(api, { onDeadLink, onView } = {}) {
   const [view, setView] = useState(null)
   const [error, setError] = useState('')
   const [savedAt, setSavedAt] = useState(null)
+  const [waking, setWaking] = useState(false)
   const toast = useToast()
   const box = useMemo(() => outbox(api.key), [api.key])
   const queue = useOutbox(box)
@@ -23,6 +24,7 @@ export function useBus(api, { onDeadLink, onView } = {}) {
       const data = await api.load()
       setView(withPending(data, box.ops, data.bus.id))
       setSavedAt(data.savedAt ?? null)
+      setWaking(Boolean(data.waking))
       onView?.(data)
       setError('')
     } catch (problem) {
@@ -62,7 +64,7 @@ export function useBus(api, { onDeadLink, onView } = {}) {
     sync()
   }, [api.who, box, sync])
 
-  return { view, error, savedAt, queue, change, load }
+  return { view, error, savedAt, waking, queue, change, load }
 }
 
 // A new check (headcount) made on this phone; it gets its id here so it
