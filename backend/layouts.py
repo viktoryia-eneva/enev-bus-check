@@ -39,6 +39,29 @@ def coach_plan(right_front: int, right_back: int, left: int, back_row: int) -> d
     return {"rows": rows}
 
 
+def simple_plan(seats: int) -> dict | None:
+    """A plain plan for a coach we have no plan for (often a hired one),
+    made from the seat count in the Management System: 2+2 rows numbered
+    row by row, no middle door; one seat left over makes a back row of 5."""
+    if not 1 <= seats <= 99:
+        return None
+    full, extra = divmod(seats, 4)
+    back_five = extra == 1 and full >= 1
+    if back_five:
+        full -= 1
+    rows = [["driver", "empty", "aisle", "empty", "guide"]]
+    seat = 1
+    for _ in range(full):
+        rows.append([seat, seat + 1, "aisle", seat + 2, seat + 3])
+        seat += 4
+    if back_five:
+        rows.append([seat, seat + 1, seat + 2, seat + 3, seat + 4])
+    elif extra:
+        cells = [seat + i for i in range(extra)] + ["empty"] * (4 - extra)
+        rows.append([cells[0], cells[1], "aisle", cells[2], cells[3]])
+    return {"rows": rows}
+
+
 # The company's coaches, as described by the owner's family (2026-12).
 # name: (right before the middle door, right after it, left, back row)
 COACHES = {

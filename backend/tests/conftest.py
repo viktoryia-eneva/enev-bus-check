@@ -69,7 +69,7 @@ CREATE TABLE {SRC}.payments (
 # Made-up people only
 SEED = f"""
 INSERT INTO {SRC}.trips (id, destination, departure_date, price_cents)
-    VALUES (1, 'Test City', '2026-12-12', 25000);
+    VALUES (1, 'Test City', '2036-12-12', 25000);  -- far ahead, so it never ends during a run
 INSERT INTO {SRC}.trip_buses (id, trip_id, name, seats)
     VALUES (1, 1, 'Bus 1', 55), (2, 1, 'Bus 2', 54);
 INSERT INTO {SRC}.bookings (id, name, phone, total_price_cents, trip_id, bus_id, status)

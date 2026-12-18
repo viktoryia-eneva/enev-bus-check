@@ -127,6 +127,7 @@ export const officeApi = {
   layouts: () => office('/layouts'),
   chooseLayout: (busId, layoutId) =>
     office(`/buses/${busId}/layout`, { method: 'PUT', body: { layout_id: layoutId } }),
+  forgetLayout: (busId) => office(`/buses/${busId}/layout`, { method: 'DELETE' }),
   createGuideLink: (busId) => office(`/buses/${busId}/guide-link`, { method: 'POST' }),
   revokeGuideLink: (busId) => office(`/buses/${busId}/guide-link`, { method: 'DELETE' }),
   deleteCheck: (checkId) => office(`/checks/${checkId}`, { method: 'DELETE' }),

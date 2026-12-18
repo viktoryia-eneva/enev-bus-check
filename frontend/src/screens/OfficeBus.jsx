@@ -16,7 +16,11 @@ export default function OfficeBus({ busId }) {
   // The plan comes by itself from the coach number in the bus name; if it
   // does not, it is chosen in the "Seats" tab when it is needed
   const [hasPlan, setHasPlan] = useState(true)
-  const onView = useCallback((view) => setHasPlan(Boolean(view.layout)), [])
+  const [manual, setManual] = useState(null)
+  const onView = useCallback((view) => {
+    setHasPlan(Boolean(view.layout))
+    setManual(view.layout && !view.layout.auto ? view.bus.seats : null)
+  }, [])
 
   async function deleteCheck() {
     const { check, done } = toDelete
@@ -50,7 +54,7 @@ export default function OfficeBus({ busId }) {
         onView={onView}
       />
 
-      <LayoutPicker open={picker} busId={busId} changing={hasPlan} onClose={() => setPicker(false)}
+      <LayoutPicker open={picker} busId={busId} changing={hasPlan} manualSeats={manual} onClose={() => setPicker(false)}
         onChosen={() => { setPicker(false); setReload((n) => n + 1) }} />
 
       <Sheet open={Boolean(toDelete)} onClose={() => setToDelete(null)}
@@ -65,7 +69,7 @@ export default function OfficeBus({ busId }) {
   )
 }
 
-export function LayoutPicker({ open, busId, changing, onClose, onChosen }) {
+export function LayoutPicker({ open, busId, changing, manualSeats, onClose, onChosen }) {
   const [layouts, setLayouts] = useState(null)
   const [busy, setBusy] = useState(false)
   const toast = useToast()
@@ -93,6 +97,22 @@ export function LayoutPicker({ open, busId, changing, onClose, onChosen }) {
     setBusy(false)
   }
 
+  // Undo a plan picked by hand: the plan from the coach number, or from the
+  // seat count in the Management System, applies again
+  async function backToAuto() {
+    setBusy(true)
+    try {
+      const result = await officeApi.forgetLayout(busId)
+      let message = t('autoPlanBack')
+      if (result.unseated.length) message += t('leftUnseated', { n: result.unseated.length })
+      toast(message)
+      onChosen()
+    } catch (problem) {
+      toast(errorText(problem), 'error')
+    }
+    setBusy(false)
+  }
+
   return (
     <Sheet open={open} onClose={onClose} title={t(changing ? 'changePlan' : 'choosePlanLong')}>
       <p className="sheet-text muted">
@@ -103,6 +123,18 @@ export function LayoutPicker({ open, busId, changing, onClose, onChosen }) {
       {!layouts && <Spinner />}
       {layouts && (
         <ul className="layout-list">
+          {manualSeats != null && (
+            <li>
+              <button type="button" className="layout-option auto" disabled={busy} onClick={backToAuto}>
+                <span className="layout-option-icon" aria-hidden="true"><Icon name="bus" size={20} /></span>
+                <span className="layout-option-text">
+                  <span className="layout-option-name">{t('autoPlan')}</span>
+                  <span className="muted">{t('autoPlanText', { n: manualSeats })}</span>
+                </span>
+                <Icon name="next" size={18} />
+              </button>
+            </li>
+          )}
           {layouts.map((layout) => (
             <li key={layout.id}>
               <button type="button" className="layout-option" disabled={busy} onClick={() => choose(layout)}>

@@ -473,6 +473,8 @@ input[aria-invalid='true'] { border-color: var(--danger); }
 .layout-option:active { scale: 0.97; border-color: var(--teal); }
 .layout-option-text { flex: 1; display: grid; }
 .layout-option-name { font-family: var(--serif); font-size: 19px; }
+.layout-option.auto { border-color: var(--gold); }
+.layout-option-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; background: var(--paper); color: var(--teal); }
 .mini-plan { display: grid; grid-template-columns: repeat(var(--cols), 5px); gap: 2px; padding: 6px; background: var(--paper); border-radius: 8px; }
 .mini-plan .dot { width: 5px; height: 4px; border-radius: 1px; background: var(--ink-soft); }
 .mini-plan .dot.door { background: var(--teal); }

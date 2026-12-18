@@ -240,8 +240,8 @@ function BusCard({ bus, closed, onOpen, onLink }) {
       <button type="button" className="bus-card-open" onClick={onOpen}>
         <span className="bus-card-head">
           <span className="bus-card-name">{bus.name}</span>
-          {bus.layout_name
-            ? <span className="eyebrow">{planName({ name: bus.layout_name, seat_count: bus.layout_seat_count }).full}</span>
+          {bus.layout_name || bus.layout_generic
+            ? <span className="eyebrow">{planName({ name: bus.layout_name, seat_count: bus.layout_seat_count, generic: bus.layout_generic }).full}</span>
             : <span className="chip chip-gold">{t('choosePlan')}</span>}
         </span>
         <span className="bus-card-count">

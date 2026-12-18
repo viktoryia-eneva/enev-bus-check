@@ -25,7 +25,7 @@ def test_app_reads_names_buses_trips_and_booking_phone(db):
     assert [n[0] for n in names] == ["Test Person One", "Test Person Two"]
     assert phone[0] == "0888000001"
     assert bus == ("Bus 1", 55)
-    assert trip == ("Test City", "2026-12-12")
+    assert trip == ("Test City", "2036-12-12")
 
 
 @pytest.mark.parametrize(

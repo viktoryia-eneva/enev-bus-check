@@ -120,6 +120,10 @@ const STRINGS = {
     // office bus
     checkDeleted: ({ label }) => `„${label}“ е изтрита.`,
     planName: ({ name, n }) => `Схема ${name} (${n} места)`,
+    planGeneric: ({ n }) => `Обща схема (${n} места)`, genericPlate: 'обща',
+    autoPlan: 'Автоматична схема',
+    autoPlanText: ({ n }) => `По номера на автобуса или по ${n} места от Management`,
+    autoPlanBack: 'Схемата отново е автоматична.',
     change: 'смени', choosePlanLong: 'Избери схема на автобуса',
     deleteQuestion: ({ label }) => `Да изтрия ли „${label}“?`,
     deleteCheckText: 'Отметките в тази проверка ще се изтрият. Местата на хората остават.',
@@ -244,6 +248,10 @@ const STRINGS = {
     errTripOver: 'This trip is already over.',
     checkDeleted: ({ label }) => `“${label}” deleted.`,
     planName: ({ name, n }) => `Plan ${name} (${n} seats)`,
+    planGeneric: ({ n }) => `Simple plan (${n} seats)`, genericPlate: 'simple',
+    autoPlan: 'Automatic plan',
+    autoPlanText: ({ n }) => `From the coach number, or ${n} seats from Management`,
+    autoPlanBack: 'The plan is automatic again.',
     change: 'change', choosePlanLong: 'Choose the coach plan',
     deleteQuestion: ({ label }) => `Delete “${label}”?`,
     deleteCheckText: 'The marks of this check will be deleted. People keep their seats.',
@@ -290,7 +298,9 @@ export function useLang() {
 
 // Seat plans are stored as "M5363 (55 места)"; show the plate and a count
 // in the chosen language
+// A coach with no plan of ours gets a plain one from the Management seat count
 export function planName(layout) {
+  if (layout.generic) return { plate: t('genericPlate'), full: t('planGeneric', { n: layout.seat_count }) }
   const plate = layout.name.replace(/\s*\(.*\)$/, '')
   return { plate, full: t('planName', { name: plate, n: layout.seat_count }) }
 }

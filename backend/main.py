@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field, field_validator
 import auth
 from config import setting
 from database import APP, SRC, close_pool, get_connection
-from layouts import plan_problems, seat_numbers
+from layouts import plan_problems, seat_numbers, simple_plan
 
 SOFIA = ZoneInfo("Europe/Sofia")
 CHECKS_SHOWN = 30
@@ -249,8 +249,11 @@ def bus_info(connection, bus_id: int) -> dict:
     if bus is None:
         raise HTTPException(status_code=404, detail="Bus not found")
 
-    # No plan picked by hand: use the one named after the coach, if any
+    # No plan picked by hand: use the one named after the coach, else a
+    # plain plan with the seat count from the Management System
     bus["layout_auto"] = False
+    bus["layout_generic"] = False
+    bus["layout_manual"] = bus["layout_id"] is not None
     if bus["layout_id"] is None:
         layouts = connection.execute(
             f"SELECT id, name, seat_count, plan FROM {APP}.bus_layouts"
@@ -260,6 +263,9 @@ def bus_info(connection, bus_id: int) -> dict:
             bus.update(layout_id=auto["id"], layout_name=auto["name"],
                        layout_seat_count=auto["seat_count"], plan=auto["plan"],
                        layout_auto=True)
+        elif (plain := simple_plan(bus["seats"] or 0)) is not None:
+            bus.update(layout_name=None, layout_seat_count=bus["seats"], plan=plain,
+                       layout_auto=True, layout_generic=True)
     return bus
 
 
@@ -325,13 +331,14 @@ def bus_view(connection, bus_id: int) -> dict:
     """Everything one bus screen needs, for the office and the guide."""
     bus = bus_info(connection, bus_id)
     layout = None
-    if bus["layout_id"] is not None:
+    if bus["plan"] is not None:
         layout = {
             "id": bus["layout_id"],
             "name": bus["layout_name"],
             "seat_count": bus["layout_seat_count"],
             "plan": bus["plan"],
             "auto": bus["layout_auto"],
+            "generic": bus["layout_generic"],
         }
     return {
         "bus": {"id": bus["id"], "name": bus["name"], "seats": bus["seats"]},
@@ -573,6 +580,7 @@ def get_trip(trip_id: int):
                 "layout_name": bus["layout_name"],
                 "layout_seat_count": bus["layout_seat_count"],
                 "layout_auto": bus["layout_auto"],
+                "layout_generic": bus["layout_generic"],
                 "passenger_count": len(riders),
                 "seated_count": sum(1 for p in riders if p["seat"] is not None),
                 "guide_link_expires_at": trip_end(trip) if link and links_work else None,
@@ -701,6 +709,32 @@ def choose_layout(bus_id: int, choice: LayoutChoice):
         "unseated": unseated,
         "seat_count_differs": layout["seat_count"] != bus["seats"],
     }
+
+
+@office.delete("/buses/{bus_id}/layout")
+def forget_layout_choice(bus_id: int):
+    """Drops a plan picked by hand, so the automatic one applies again."""
+    with get_connection() as connection:
+        bus = bus_info(connection, bus_id)
+        connection.execute(
+            f"DELETE FROM {APP}.bus_layout_choices WHERE bus_id = %s", (bus_id,)
+        )
+        bus = bus_info(connection, bus_id)
+        removed = []
+        if bus["plan"] is not None:
+            removed = connection.execute(
+                f"""
+                DELETE FROM {APP}.seat_assignments
+                WHERE bus_id = %s AND NOT (seat_number = ANY(%s))
+                RETURNING passenger_id
+                """,
+                (bus_id, seat_numbers(bus["plan"])),
+            ).fetchall()
+        removed_ids = {row["passenger_id"] for row in removed}
+        unseated = [
+            p["full_name"] for p in bus_passengers(connection, bus) if p["id"] in removed_ids
+        ]
+    return {"unseated": unseated}
 
 
 @office.put("/buses/{bus_id}/seats/{passenger_id}")
