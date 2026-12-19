@@ -560,6 +560,7 @@ input[aria-invalid='true'] { border-color: var(--danger); }
 .done-banner p { display: flex; align-items: center; gap: 8px; }
 .done-banner.ok { background: var(--ok-soft); color: var(--ok); font-size: 18px; }
 .missing { margin-top: 26px; }
+.button.auto-seat { margin-bottom: 12px; gap: 8px; }
 .missing-title { font-family: var(--serif); font-size: 22px; font-weight: 500; color: var(--danger); margin-bottom: 10px; }
 .small-button.restart { display: flex; margin: 26px auto 0; align-items: center; gap: 6px; }
 .guide-link-row {

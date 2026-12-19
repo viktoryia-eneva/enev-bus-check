@@ -11,6 +11,7 @@ import { useOnline } from './offline.js'
 import { clock, initials, longDate } from './format.js'
 import Icon from './Icon.jsx'
 import { withTransition } from './nav.js'
+import { autoSeat } from './autoSeat.js'
 import { RosterList, isHere, pick } from './Roster.jsx'
 import SeatMap from './SeatMap.jsx'
 import { Segmented, Sheet, Spinner, useToast } from './ui.jsx'
@@ -60,6 +61,7 @@ function Seating({ view, change, toast, layoutSlot, onChooseLayout, onDone }) {
   const [query, setQuery] = useState('')
   const [moving, setMoving] = useState(null)
   const [person, setPerson] = useState(null)
+  const [askAuto, setAskAuto] = useState(false)
 
   const passengers = view.passengers
   const bySeat = useMemo(() => {
@@ -86,6 +88,20 @@ function Seating({ view, change, toast, layoutSlot, onChooseLayout, onDone }) {
     if (transition) transition.finished.finally(done)
     else done()
     if (navigator.vibrate) navigator.vibrate(12)
+  }
+
+  // Everybody without a seat at once; bookings sit together
+  function seatEveryone() {
+    setAskAuto(false)
+    const placed = autoSeat(passengers, view.layout.plan)
+    if (placed.length === 0) return
+    const seatOf = new Map(placed.map((x) => [x.pid, x.seat]))
+    withTransition(() => change(
+      placed.map((x) => ({ kind: 'seat', pid: x.pid, seat: x.seat })),
+      { ...view, passengers: passengers.map((p) => (seatOf.has(p.id) ? { ...p, seat: seatOf.get(p.id) } : p)) },
+    ))
+    const left = unseated.length - placed.length
+    toast(t('autoSeated', { n: placed.length }) + (left > 0 ? t('autoNoRoom', { n: left }) : ''))
   }
 
   function removeFromSeat(pid) {
@@ -148,6 +164,9 @@ function Seating({ view, change, toast, layoutSlot, onChooseLayout, onDone }) {
             </div>
           ) : (
             <>
+              <button type="button" className="button wide auto-seat" onClick={() => setAskAuto(true)}>
+                <Icon name="swap" size={18} /> {t('autoSeat')}
+              </button>
               <p className="hint">{t('seatHint')}</p>
               <div className="search-row">
                 <label htmlFor="name-search" className="sr-only">{t('searchLabel')}</label>
@@ -186,6 +205,14 @@ function Seating({ view, change, toast, layoutSlot, onChooseLayout, onDone }) {
           )}
         </div>
       )}
+
+      <Sheet open={askAuto} onClose={() => setAskAuto(false)} title={t('autoSeatQuestion', { n: unseated.length })}>
+        <p className="sheet-text">{t('autoSeatText')}</p>
+        <div className="sheet-actions">
+          <button type="button" className="button" autoFocus onClick={() => setAskAuto(false)}>{t('no')}</button>
+          <button type="button" className="button primary" onClick={seatEveryone}>{t('autoSeatYes')}</button>
+        </div>
+      </Sheet>
 
       <Sheet open={Boolean(person)} onClose={() => setPerson(null)} title={person?.full_name ?? ''}>
         {person && (
