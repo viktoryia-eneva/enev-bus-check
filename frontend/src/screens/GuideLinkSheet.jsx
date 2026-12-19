@@ -1,12 +1,12 @@
 // The guide's link for one coach: make it, send it, stop it
 import { useEffect, useState } from 'react'
 import { errorText, officeApi } from '../api.js'
-import { dateTime } from '../format.js'
+import { dateTime, longDate } from '../format.js'
 import Icon from '../Icon.jsx'
 import { t } from '../i18n.js'
 import { Sheet, useToast } from '../ui.jsx'
 
-export default function GuideLinkSheet({ bus, onClose, onChanged }) {
+export default function GuideLinkSheet({ bus, trip, onClose, onChanged }) {
   const [link, setLink] = useState(null)
   const [busy, setBusy] = useState(false)
   const toast = useToast()
@@ -68,6 +68,7 @@ export default function GuideLinkSheet({ bus, onClose, onChanged }) {
             {t('linkText2')}
             {active && t('linkReplaces')}
           </p>
+          <NoReturnDate trip={trip} />
           <div className="sheet-actions">
             {active && <button type="button" className="button ghost-danger" disabled={busy} onClick={revoke}>{t('stopLink')}</button>}
             <button type="button" className="button primary" disabled={busy} onClick={create}>
@@ -88,5 +89,16 @@ export default function GuideLinkSheet({ bus, onClose, onChanged }) {
         </>
       )}
     </Sheet>
+  )
+}
+
+// With no return date in the Management System the trip counts as one day,
+// so the link stops at midnight of the departure day. Said before it happens.
+export function NoReturnDate({ trip }) {
+  if (!trip || trip.return_date || trip.finished_at || trip.over) return null
+  return (
+    <p className="warning-note" role="note">
+      {t('noReturnDate', { day: longDate(trip.departure_date) })}
+    </p>
   )
 }

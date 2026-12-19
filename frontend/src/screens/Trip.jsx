@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { errorText, officeApi } from '../api.js'
 import { SyncStatus } from '../BusScreen.jsx'
-import GuideLinkSheet from './GuideLinkSheet.jsx'
+import GuideLinkSheet, { NoReturnDate } from './GuideLinkSheet.jsx'
 import OfficeBus from './OfficeBus.jsx'
 import { dateTime, daysAway, longDate, people } from '../format.js'
 import Icon from '../Icon.jsx'
@@ -101,7 +101,8 @@ export default function Trip({ tripId }) {
             )}
           </div>
 
-          <GuideLinkSheet bus={linkBus} onClose={() => setLinkBus(null)} onChanged={load} />
+          <NoReturnDate trip={trip} />
+          <GuideLinkSheet bus={linkBus} trip={trip} onClose={() => setLinkBus(null)} onChanged={load} />
 
           <Sheet open={confirmFinish} onClose={() => setConfirmFinish(false)} title={t('finishQuestion')}>
             <p className="sheet-text">

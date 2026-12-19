@@ -549,6 +549,15 @@ input[aria-invalid='true'] { border-color: var(--danger); }
   transition: background-color 0.2s;
 }
 .roster-call:active { background: rgb(11 60 71 / 0.08); }
+/* One booking in one card: its people one under the other */
+.group-people { flex: 1; min-width: 0; display: grid; }
+.group-people .roster-toggle + .roster-toggle { border-top: 1px solid color-mix(in srgb, var(--danger) 18%, transparent); }
+.group-all {
+  justify-self: start; margin: 0 0 12px 14px; display: flex; align-items: center; gap: 6px;
+  border: 1.5px solid var(--ok-bright); background: var(--card); color: var(--ok); border-radius: 99px;
+  padding: 7px 14px; font-weight: 700; font-size: 14px;
+}
+.group-all:active { scale: 0.96; }
 
 /* ---- steps: seating done, boarding done, missing --------------------------- */
 
@@ -560,6 +569,7 @@ input[aria-invalid='true'] { border-color: var(--danger); }
 .done-banner p { display: flex; align-items: center; gap: 8px; }
 .done-banner.ok { background: var(--ok-soft); color: var(--ok); font-size: 18px; }
 .missing { margin-top: 26px; }
+.missing-title.ok { color: var(--ok); }
 .button.auto-seat { margin-bottom: 12px; gap: 8px; }
 .missing-title { font-family: var(--serif); font-size: 22px; font-weight: 500; color: var(--danger); margin-bottom: 10px; }
 .small-button.restart { display: flex; margin: 26px auto 0; align-items: center; gap: 6px; }
@@ -569,6 +579,11 @@ input[aria-invalid='true'] { border-color: var(--danger); }
   padding: 10px 14px; font-size: 14px; font-weight: 600; color: var(--teal-deep);
 }
 .guide-link-row span { flex: 1; }
+.warning-note {
+  margin: -6px 0 14px; padding: 10px 14px; border-radius: 12px; font-size: 14px; line-height: 1.4;
+  background: #fff6e0; color: var(--gold-ink); border: 1px solid color-mix(in srgb, var(--gold) 45%, transparent);
+}
+.sheet-text + .warning-note { margin-top: 4px; }
 
 /* ---- guide link: no copying, watermark ------------------------------------ */
 
@@ -592,4 +607,28 @@ input[aria-invalid='true'] { border-color: var(--danger); }
   .roster { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
   .coach, .layout-chip, .unseated-bar .search-row { max-width: 620px; margin-inline: auto; }
   .hint { width: fit-content; }
+}
+
+/* ---- printing: only the seat plan sheet ----------------------------------- */
+
+.print-plan { display: none; }
+.small-button.print-button {
+  margin: -4px 0 12px auto; display: flex; align-items: center; gap: 6px;
+  background: transparent; border-color: transparent; color: var(--teal-deep);
+}
+
+@media print {
+  @page { size: A4; margin: 10mm; }
+  body { background: #fff; }
+  .screen > :not(.print-plan), .watermark, dialog, .toast-region { display: none !important; }
+  .print-plan { display: block; color: #000; font-family: var(--sans); }
+  .print-plan h1 { font-family: var(--serif); font-size: 16pt; margin: 0 0 4mm; }
+  .print-plan h2 { font-family: var(--serif); font-size: 14pt; margin: 0 0 3mm; break-before: page; }
+  .print-grid { display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 1.2mm; }
+  .print-seat, .print-cell { min-height: 11mm; font-size: 8.5pt; line-height: 1.15; padding: 1mm 1.5mm; }
+  .print-seat { border: 0.3mm solid #555; border-radius: 1.5mm; display: grid; align-content: start; break-inside: avoid; }
+  .print-no { font-size: 7pt; font-weight: 700; color: #555; }
+  .print-cell { color: #555; text-align: center; align-content: center; font-size: 7.5pt; }
+  .print-list { columns: 2; column-gap: 10mm; padding: 0; list-style: none; font-size: 10pt; }
+  .print-list li { display: flex; justify-content: space-between; gap: 4mm; border-bottom: 0.2mm solid #ccc; padding: 1mm 0; break-inside: avoid; }
 }

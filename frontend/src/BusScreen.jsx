@@ -12,7 +12,8 @@ import { clock, initials, longDate } from './format.js'
 import Icon from './Icon.jsx'
 import { withTransition } from './nav.js'
 import { autoSeat } from './autoSeat.js'
-import { RosterList, isHere, pick } from './Roster.jsx'
+import { MissingList, RosterList, isHere, pick } from './Roster.jsx'
+import PrintPlan from './PrintPlan.jsx'
 import SeatMap from './SeatMap.jsx'
 import { Segmented, Sheet, Spinner, useToast } from './ui.jsx'
 import { newCheck, presenceChange, useBus } from './useBus.js'
@@ -141,6 +142,14 @@ function Seating({ view, change, toast, layoutSlot, onChooseLayout, onDone }) {
       </div>
 
       {view.layout && layoutSlot?.(view)}
+      {view.layout && bySeat.size > 0 && (
+        <>
+          <button type="button" className="button small-button print-button" onClick={() => window.print()}>
+            <Icon name="print" size={16} /> {t('printPlan')}
+          </button>
+          <PrintPlan view={view} />
+        </>
+      )}
 
       {total === 0 && <p className="empty muted">{t('noPeople')}</p>}
 
@@ -301,7 +310,14 @@ function Boarding({ view, current, change, who }) {
       {missing.length > 0 && (
         <section className="missing" aria-label={t('missingTitle', { n: missing.length })}>
           <h2 className="missing-title">{t('missingTitle', { n: missing.length })}</h2>
-          <RosterList people={missing} marks={marks} who={who} onToggle={toggle} />
+          <MissingList people={missing} onBoard={(ids) => ids.forEach((id) => toggle(id, true))} />
+        </section>
+      )}
+
+      {!view.layout && here > 0 && (
+        <section className="missing" aria-label={t('boardedTitle', { n: here })}>
+          <h2 className="missing-title ok">{t('boardedTitle', { n: here })}</h2>
+          <RosterList people={passengers.filter((p) => isHere(marks, p.id))} marks={marks} who={who} onToggle={toggle} />
         </section>
       )}
 

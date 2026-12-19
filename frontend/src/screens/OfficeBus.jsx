@@ -6,7 +6,7 @@ import Icon from '../Icon.jsx'
 import { back } from '../nav.js'
 import { planName, t } from '../i18n.js'
 import { Sheet, Spinner, useToast } from '../ui.jsx'
-import GuideLinkSheet from './GuideLinkSheet.jsx'
+import GuideLinkSheet, { NoReturnDate } from './GuideLinkSheet.jsx'
 
 // A coach as the office sees it. Opened from a trip with several coaches,
 // or straight from the trip list when the trip has only this one (then the
@@ -57,13 +57,16 @@ export default function OfficeBus({ busId, trip: givenTrip, onTripChanged }) {
           </button>
         )}
         extra={() => bus && !closed && (
-          <button type="button" className="guide-link-row" onClick={() => setLinkOpen(true)}>
-            <Icon name="link" size={18} />
-            <span>{bus.guide_link_expires_at
-              ? t('guideLinkUntil', { when: dateTime(bus.guide_link_expires_at) })
-              : t('sendGuideLink')}</span>
-            <Icon name="next" size={16} />
-          </button>
+          <>
+            <button type="button" className="guide-link-row" onClick={() => setLinkOpen(true)}>
+              <Icon name="link" size={18} />
+              <span>{bus.guide_link_expires_at
+                ? t('guideLinkUntil', { when: dateTime(bus.guide_link_expires_at) })
+                : t('sendGuideLink')}</span>
+              <Icon name="next" size={16} />
+            </button>
+            <NoReturnDate trip={trip} />
+          </>
         )}
         onChooseLayout={() => setPicker(true)}
         onView={onView}
@@ -72,7 +75,7 @@ export default function OfficeBus({ busId, trip: givenTrip, onTripChanged }) {
       <LayoutPicker open={picker} busId={busId} changing={hasPlan} manualSeats={manual} onClose={() => setPicker(false)}
         onChosen={() => { setPicker(false); setReload((n) => n + 1) }} />
 
-      <GuideLinkSheet bus={linkOpen ? bus : null} onClose={() => setLinkOpen(false)} onChanged={refreshTrip} />
+      <GuideLinkSheet bus={linkOpen ? bus : null} trip={trip} onClose={() => setLinkOpen(false)} onChanged={refreshTrip} />
     </>
   )
 }

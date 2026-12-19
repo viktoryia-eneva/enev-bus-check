@@ -51,3 +51,49 @@ export function RosterList({ people, marks, who, onToggle }) {
     </ul>
   )
 }
+
+// The people of one booking share a phone, so the missing ones are shown
+// booking by booking: one card, one call button, and one tap when the whole
+// family arrives together
+export function groupByPhone(people) {
+  const groups = new Map()
+  for (const p of people) {
+    const key = p.phone.replace(/\D/g, '') || `person-${p.id}`
+    if (!groups.has(key)) groups.set(key, { key, phone: p.phone, people: [] })
+    groups.get(key).people.push(p)
+  }
+  return [...groups.values()]
+}
+
+export function MissingList({ people, onBoard }) {
+  return (
+    <ul className="roster">
+      {groupByPhone(people).map((group) => (
+        <li key={group.key} className="roster-row away">
+          <div className="group-people">
+            {group.people.map((p) => (
+              <button key={p.id} type="button" className="roster-toggle" onClick={() => onBoard([p.id])}>
+                <span className="roster-dot" aria-hidden="true"><Icon name="x" size={16} /></span>
+                <span className="roster-text">
+                  <span className="roster-name">{p.full_name}</span>
+                  <span className="roster-meta">
+                    {t('notHereWord')}{p.seat != null && <> · {t('seatN', { n: p.seat })}</>}
+                  </span>
+                </span>
+              </button>
+            ))}
+            {group.people.length > 1 && (
+              <button type="button" className="group-all" onClick={() => onBoard(group.people.map((p) => p.id))}>
+                <Icon name="check" size={16} /> {t('allOfThemBoarded', { n: group.people.length })}
+              </button>
+            )}
+          </div>
+          <a className="roster-call" href={`tel:${group.phone.replace(/\s/g, '')}`}
+            aria-label={t('callPerson', { name: group.people.map((p) => p.full_name).join(', ') })}>
+            <Icon name="phone" size={20} />
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
+}
