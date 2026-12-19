@@ -130,7 +130,6 @@ export const officeApi = {
   forgetLayout: (busId) => office(`/buses/${busId}/layout`, { method: 'DELETE' }),
   createGuideLink: (busId) => office(`/buses/${busId}/guide-link`, { method: 'POST' }),
   revokeGuideLink: (busId) => office(`/buses/${busId}/guide-link`, { method: 'DELETE' }),
-  deleteCheck: (checkId) => office(`/checks/${checkId}`, { method: 'DELETE' }),
 }
 
 // The bus screen works the same for the office and the guide. Changes are

@@ -18,11 +18,16 @@ export function useBus(api, { onDeadLink, onView } = {}) {
   const box = useMemo(() => outbox(api.key), [api.key])
   const queue = useOutbox(box)
   const busy = useRef(false)
+  // The newest view, also between a tap and the next screen update, so
+  // quick taps one after another all count
+  const latest = useRef(null)
 
   const load = useCallback(async () => {
     try {
       const data = await api.load()
-      setView(withPending(data, box.ops, data.bus.id))
+      const next = withPending(data, box.ops, data.bus.id)
+      latest.current = next
+      setView(next)
       setSavedAt(data.savedAt ?? null)
       setWaking(Boolean(data.waking))
       onView?.(data)
@@ -59,12 +64,14 @@ export function useBus(api, { onDeadLink, onView } = {}) {
 
   // The screen shows a change at once; the outbox sends it
   const change = useCallback((ops, nextView) => {
+    latest.current = nextView
     setView(nextView)
     for (const op of ops) box.add({ ...op, who: api.who, busId: nextView.bus.id })
     sync()
   }, [api.who, box, sync])
 
-  return { view, error, savedAt, waking, queue, change, load }
+  const current = useCallback(() => latest.current, [])
+  return { view, error, savedAt, waking, queue, change, load, current }
 }
 
 // A new check (headcount) made on this phone; it gets its id here so it
@@ -73,14 +80,14 @@ export function newCheck(label, who) {
   return { id: crypto.randomUUID(), label, started_at: new Date().toISOString(), made_by: who, marks: {} }
 }
 
-// Marks a person as here (green) or not (red) in a check. With no check yet,
-// the first one ("Тръгване") is started on the way.
+// Marks a person as on board (green) or not (red). With no check yet, the
+// boarding ("Качване") is started on the way.
 export function presenceChange(view, check, pid, here, who) {
   const ops = []
   let checks = view.checks
   let target = check
   if (!target) {
-    target = newCheck(t('quickLabels')[0], who)
+    target = newCheck(t('boardingLabel'), who)
     ops.push({ kind: 'check', id: target.id, label: target.label })
     checks = [target, ...checks]
   }

@@ -58,7 +58,7 @@ export default function Guide() {
   }
 
   return (
-    <BusScreen api={api} onDeadLink={onDeadLink}
+    <BusScreen api={api} onDeadLink={onDeadLink} boardingOnly
       header={(view) => (
         <>
           <BusHeader view={view} eyebrow={t('guideEyebrow')} />

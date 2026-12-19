@@ -1,45 +1,52 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { busApi, errorText, officeApi } from '../api.js'
 import BusScreen, { BusHeader } from '../BusScreen.jsx'
+import { dateTime } from '../format.js'
 import Icon from '../Icon.jsx'
 import { back } from '../nav.js'
 import { planName, t } from '../i18n.js'
 import { Sheet, Spinner, useToast } from '../ui.jsx'
+import GuideLinkSheet from './GuideLinkSheet.jsx'
 
-export default function OfficeBus({ busId }) {
+// A coach as the office sees it. Opened from a trip with several coaches,
+// or straight from the trip list when the trip has only this one (then the
+// trip is passed in and "back" goes to the list).
+export default function OfficeBus({ busId, trip: givenTrip, onTripChanged }) {
   const api = useMemo(() => busApi(busId), [busId])
   const [picker, setPicker] = useState(false)
   const [reload, setReload] = useState(0)
-  const [toDelete, setToDelete] = useState(null)
-  const toast = useToast()
+  const [trip, setTrip] = useState(givenTrip ?? null)
+  const [linkOpen, setLinkOpen] = useState(false)
+  const [tripId, setTripId] = useState(null)
+
+  useEffect(() => { if (givenTrip) setTrip(givenTrip) }, [givenTrip])
+  const loadTrip = useCallback((id) => {
+    officeApi.trip(id).then(setTrip).catch(() => {})
+  }, [])
+  // Opened on its own: the trip tells how many coaches and the guide link
+  useEffect(() => { if (!givenTrip && tripId) loadTrip(tripId) }, [givenTrip, tripId, loadTrip])
 
   // The plan comes by itself from the coach number in the bus name; if it
-  // does not, it is chosen in the "Seats" tab when it is needed
+  // does not, it is a plain one from the seat count, or chosen by hand
   const [hasPlan, setHasPlan] = useState(true)
   const [manual, setManual] = useState(null)
   const onView = useCallback((view) => {
     setHasPlan(Boolean(view.layout))
     setManual(view.layout && !view.layout.auto ? view.bus.seats : null)
+    setTripId(view.trip.id)
   }, [])
 
-  async function deleteCheck() {
-    const { check, done } = toDelete
-    setToDelete(null)
-    try {
-      await officeApi.deleteCheck(check.id)
-      toast(t('checkDeleted', { label: check.label }))
-      done()
-    } catch (problem) {
-      toast(errorText(problem), 'error')
-    }
-  }
+  const bus = trip?.buses.find((b) => b.id === busId)
+  const single = trip ? trip.buses.length === 1 : Boolean(givenTrip)
+  const closed = trip ? Boolean(trip.finished_at) || trip.over : true
+  const refreshTrip = () => (onTripChanged ? onTripChanged() : trip && loadTrip(trip.id))
 
   return (
     <>
       <BusScreen key={reload} api={api}
         header={(view) => (
           <BusHeader view={view} eyebrow={t('coachEyebrow')}
-            onBack={() => back(view ? `/trip/${view.trip.id}` : '/')} />
+            onBack={() => back(single || !view ? '/' : `/trip/${view.trip.id}`)} />
         )}
         layoutSlot={(view) => (
           <button type="button" className={`layout-chip${view.layout ? '' : ' missing'}`} onClick={() => setPicker(true)}>
@@ -49,7 +56,15 @@ export default function OfficeBus({ busId }) {
             <Icon name="next" size={16} />
           </button>
         )}
-        onDeleteCheck={(check, done) => setToDelete({ check, done })}
+        extra={() => bus && !closed && (
+          <button type="button" className="guide-link-row" onClick={() => setLinkOpen(true)}>
+            <Icon name="link" size={18} />
+            <span>{bus.guide_link_expires_at
+              ? t('guideLinkUntil', { when: dateTime(bus.guide_link_expires_at) })
+              : t('sendGuideLink')}</span>
+            <Icon name="next" size={16} />
+          </button>
+        )}
         onChooseLayout={() => setPicker(true)}
         onView={onView}
       />
@@ -57,14 +72,7 @@ export default function OfficeBus({ busId }) {
       <LayoutPicker open={picker} busId={busId} changing={hasPlan} manualSeats={manual} onClose={() => setPicker(false)}
         onChosen={() => { setPicker(false); setReload((n) => n + 1) }} />
 
-      <Sheet open={Boolean(toDelete)} onClose={() => setToDelete(null)}
-        title={toDelete ? t('deleteQuestion', { label: toDelete.check.label }) : ''}>
-        <p className="sheet-text">{t('deleteCheckText')}</p>
-        <div className="sheet-actions">
-          <button type="button" className="button" autoFocus onClick={() => setToDelete(null)}>{t('no')}</button>
-          <button type="button" className="button danger" onClick={deleteCheck}>{t('delete')}</button>
-        </div>
-      </Sheet>
+      <GuideLinkSheet bus={linkOpen ? bus : null} onClose={() => setLinkOpen(false)} onChanged={refreshTrip} />
     </>
   )
 }

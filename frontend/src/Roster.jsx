@@ -1,6 +1,5 @@
-// The red / green list: everyone starts red, a tap turns a person green when
-// they arrive (and red again if it was a mistake). The phone button calls
-// the number of their booking.
+// A list of people, red until they get on: a tap turns a person green (and
+// red again if it was a mistake). The phone button calls their booking.
 import { t } from './i18n.js'
 import Icon from './Icon.jsx'
 
@@ -16,30 +15,6 @@ export function pick(people, marks, query, filter) {
   return people.filter((p) => matches(p, query) && (
     filter === 'all' || (filter === 'here') === isHere(marks, p.id)
   ))
-}
-
-export function RosterTools({ query, onQuery, filter, onFilter, total, here }) {
-  const options = [
-    { value: 'all', label: t('filterAll'), n: total },
-    { value: 'missing', label: t('filterMissing'), n: total - here },
-    { value: 'here', label: t('filterHere'), n: here },
-  ]
-  return (
-    <div className="roster-tools">
-      <label htmlFor="roster-search" className="sr-only">{t('searchLabel')}</label>
-      <input id="roster-search" type="search" placeholder={t('searchPlaceholder')} value={query}
-        autoComplete="off" enterKeyHint="search" spellCheck={false}
-        onChange={(event) => onQuery(event.target.value)} />
-      <div className="roster-filter" role="group" aria-label={t('show')}>
-        {options.map((option) => (
-          <button key={option.value} type="button" className={`filter-${option.value}`}
-            aria-pressed={filter === option.value} onClick={() => onFilter(option.value)}>
-            {option.label} <span className="filter-n">{option.n}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  )
 }
 
 export function RosterList({ people, marks, who, onToggle }) {

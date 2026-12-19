@@ -3,7 +3,7 @@
 Read this file at the start of every session. It is the project map and the rules that always apply.
 
 ## What this is
-A phone app (PWA) for the person in the coach on an Enev Group trip. She opens a trip and sees everybody on a red / green list (red until they arrive, a tap turns them green, the phone button calls them); later she puts each passenger on their seat on the bus seat map, and at every stop starts a new check where everyone is red again. Works without internet and syncs later.
+A phone app (PWA) for the person in the coach on an Enev Group trip. Kept as simple as possible, in two steps per coach: **1 · Настаняване** (before the trip, put every passenger on a seat of the seat map) and **2 · Качване** (at the meeting point, tap a seat when the person gets on: red turns green; the missing ones are listed below with a call button). People board once and the coach leaves, so there are no stops. A trip with one coach opens that coach straight away. Works without internet and syncs later.
 
 It is a separate project from the Enev Group Management System, but reads the same database: trips, buses and passengers come from the Management System tables, so nothing is typed twice.
 
@@ -48,7 +48,7 @@ Cream paper (`#f6f2ea`), deep teal (`#0b3c47`, `#0e6f7a`) and gold (`#c9a046`), 
 - `requirements.txt` pins exact versions.
 
 ## Project rules
-- Seats are remembered per bus for the whole trip; a check (stop) records present/absent per passenger.
+- Seats are remembered per bus for the whole trip. Boarding is stored as a check (present/absent per passenger); the screen shows only the bus's latest check.
 - A passenger is shown on a bus only while their booking is active and its `bus_id` is that bus; a stale seat from an earlier bus is ignored.
 - Ids of checks are UUIDs so the phone can create them offline.
 - Offline: every bus change goes through the outbox (`frontend/src/offline.js`) and is sent in order; checks and marks carry the phone's time (`started_at`, `marked_at`), clamped by `phone_time()` on the server. The last API answers are kept in localStorage and wiped on logout or a dead guide link. `public/sw.js` keeps only the app's own files, never API data.
@@ -56,7 +56,7 @@ Cream paper (`#f6f2ea`), deep teal (`#0b3c47`, `#0e6f7a`) and gold (`#c9a046`), 
 - Guide links: one per bus, the secret token is never stored (only its SHA-256), the guide sees only that bus (names, seats, booking phone) and may mark present/absent (`marked_by = 'guide'`). A link dies when the trip is finished, at 23:59 Sofia time on the trip's last day (`return_date`, or the departure day for a one-day trip, read live from the Management System), or when revoked. Every guide request checks all three. The guide screen blocks copying and shows a watermark (bus and date); a website cannot block screenshots.
 - Timestamps are `timestamptz`.
 - A trip moves to "Past" by itself after its last day; "Приключи" closes it earlier (and stops the guide links). Finished trips stay readable and can be reopened.
-- The red / green list uses a bus's latest check; the first tap on a bus with no check starts "Тръгване". "Нова проверка" on the trip screen starts one in every bus.
+- Boarding uses the bus's latest check; the first tap on a bus with no check starts "Качване" by itself. "Започни отначало" (with a question first) starts a new one where everyone is red again, e.g. for the way back. The guide sees boarding only. Taps read the newest view (`current()` from `useBus`), so quick taps one after another all count.
 
 ## Rules for all ENEV projects
 **Language.** Talk to the owner in Bulgarian. Code, comments and commit messages in English.
